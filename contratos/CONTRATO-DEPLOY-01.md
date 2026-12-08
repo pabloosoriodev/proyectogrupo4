@@ -1,8 +1,8 @@
 # CONTRATO — DEPLOY-01 Preparación del despliegue
 
 **Tipo:** Feature
-**Versión:** v3.2
-**Estado:** Aprobado (v3, 2026-12-08, humano; la v2 se aprobó el 2026-11-26). Se construye en **tres entregas** (ver "Entregas").
+**Versión:** v3.3
+**Estado:** Aprobado (v3, 2026-12-08, humano; la v2 se aprobó el 2026-11-26; decisiones 21–23 aprobadas el 2026-12-08 en la v3.3). Se construye en **tres entregas** (ver "Entregas").
 **Origen:** [`DEPLOY-PLAN.md`](../DEPLOY-PLAN.md) (aprobado por el humano el 2026-11-26, con los
 valores de SEC-02 decididos por el LEAD; enmendado el 2026-12-08 por [`docs/cambios/CAMBIO-02-entorno-dev-aws.md`](../docs/cambios/CAMBIO-02-entorno-dev-aws.md)) y [`SECURITY-REPORT.md`](../SECURITY-REPORT.md) SEC-01 y
 SEC-02, que bloquean el primer despliegue.
@@ -164,7 +164,7 @@ sin el bundle la conexión falla ("self-signed certificate in certificate chain"
 |---|---|---|---|
 | I1 Bundle en el repo | Archivo `infra/certs/rds-global-bundle.pem` | Contiene solo bloques `-----BEGIN CERTIFICATE-----` (ninguna clave privada). El informe del DEV anota la URL oficial de AWS de la que se descargó, la fecha y su SHA-256 | Decisión 20 |
 | I2 Verificación activa | `DB_SSL=true` y sin `DB_SSL_CA_PATH` | La conexión usa el bundle del repo con `rejectUnauthorized: true`. Nunca `false` | Decisión 20; ADR-0003 |
-| I3 CA alternativa | `DB_SSL=true` y `DB_SSL_CA_PATH` = ruta a un archivo PEM | Se usa esa CA en lugar del bundle (sirve para probar contra un servidor TLS propio) | `DECISIÓN PROPUESTA` #21 |
+| I3 CA alternativa | `DB_SSL=true` y `DB_SSL_CA_PATH` = ruta a un archivo PEM | Se usa esa CA en lugar del bundle (sirve para probar contra un servidor TLS propio) | Decisión 21 |
 | I4 Certificado ajeno | Servidor con un certificado firmado por una CA distinta de la configurada | La conexión **falla** con un error de certificado y no se envía ninguna consulta | Decisión 20 |
 | I5 Certificado válido | Servidor con un certificado firmado por la CA configurada (`DB_SSL_CA_PATH`) | La conexión funciona y `SELECT 1` responde | Decisión 20 |
 | I6 Sin SSL en local | `DB_SSL=false` | Conexión sin SSL, como hoy | HU-01; `.env.example` |
@@ -240,9 +240,9 @@ sin el bundle la conexión falla ("self-signed certificate in certificate chain"
 | 17 | `DbDeletionProtection` es un parámetro: `true` en `prod`, `false` en `dev` | Para poder recrear el stack de `dev` sin quitar la protección a mano; `DeletionPolicy: Snapshot` se mantiene | Aprobada (humano, 2026-12-08) |
 | 18 | `DbName` es un parámetro; `comparador_test` solo existe en el RDS de `dev` y no lo crea la plantilla | Las pruebas de integración corren contra el RDS de `dev` (CAMBIO-02, decisión 5) | Aprobada (humano, 2026-12-08) |
 | 20 | Conexión a RDS con SSL **verificando** el certificado con el bundle de CA de RDS (`rejectUnauthorized: true`), nunca sin verificar | RDS es público (ADR-0003): sin verificar, la conexión no se protege de suplantación | Aprobada (humano, 2026-12-08) |
-| 21 | `DB_SSL_CA_PATH` opcional para usar otra CA (pruebas con un servidor TLS propio) | El TESTER necesita un servidor TLS de prueba para I4 e I5 | Pendiente |
-| 22 | Respuestas del DEV (entrega 2): `deploy:web -- dev`, CORS siempre desde `CorsAllowedOrigin`, `DbMasterUsername`, `DbEngineVersion` = `16`, sin `DbSsl` | Preguntas 1–5 de `DEV-DEPLOY-01-E2.md` | Pendiente |
-| 23 | Aclaraciones del TESTER (entrega 2): D2, en AWS las funciones siguen recibiendo `DB_SSL='true'` (la entrega 3 cambia cómo se verifica el certificado, no el valor); G5, el orden de checks es exacto y no se admiten comandos intermedios de `npm`, `sam` ni `aws` | Preguntas 1 y 2 de `TESTER-DEPLOY-01-E2.md` | Pendiente |
+| 21 | `DB_SSL_CA_PATH` opcional para usar otra CA (pruebas con un servidor TLS propio) | El TESTER necesita un servidor TLS de prueba para I4 e I5 | Aprobada (humano, 2026-12-08, v3.3) |
+| 22 | Respuestas del DEV (entrega 2): `deploy:web -- <entorno>` elige el entorno (sin argumento, `prod`; con `dev` aplica el bloqueo H0), CORS siempre desde `CorsAllowedOrigin`, `DbMasterUsername`, `DbEngineVersion` = `16`, sin `DbSsl` | Preguntas 1–5 de `DEV-DEPLOY-01-E2.md` | Aprobada (humano, 2026-12-08, v3.3) |
+| 23 | Aclaraciones del TESTER (entrega 2): D2, en AWS las funciones siguen recibiendo `DB_SSL='true'` (la entrega 3 cambia cómo se verifica el certificado, no el valor); G5, el orden de checks es exacto y no se admiten comandos intermedios de `npm`, `sam` ni `aws` | Preguntas 1 y 2 de `TESTER-DEPLOY-01-E2.md` | Aprobada (humano, 2026-12-08, v3.3) |
 | 19 | En `dev` el gate G5 omite `npm run test:integration` | Esas pruebas necesitan el RDS de `dev`, que crea el primer despliegue | Aprobada (humano, 2026-12-08) |
 
 ## Fuera del contrato (decide el DEV)
@@ -266,3 +266,4 @@ Las dudas nuevas del TESTER o del DEV se escalan al humano y generan una nueva v
 | v3 | 2026-12-08 | Entorno `dev` en AWS (`us-east-2`) además de `prod`: D10–D13, `samconfig.toml` por entorno, `deploy:dev`, G1/G3/G5/G7 por entorno, H0, nombres y condiciones previas; decisiones 14–19 | CAMBIO-02 | Humano (2026-12-08) |
 | v3.1 | 2026-12-08 | Aclaraciones del TESTER, sin cambio de comportamiento: B3 (credenciales propias más la configuración que cada función necesita), E1 (`HabilitarWeb` y `DbDeletionProtection` obligatorios desde la entrega 2) y A5 ("todo en verde", sin número) | Preguntas 1–3 de `TESTER-DEPLOY-01-E1.md` | Humano (2026-12-08) |
 | v3.2 | 2026-12-08 | Entrega 3 y sección I (TLS a RDS con verificación, `DB_SSL_CA_PATH`); nombres de la entrega 2 (`DbMasterUsername`, `DbEngineVersion`, `deploy:web -- <entorno>`); decisiones 20–22 | Pregunta 7 del DEV (riesgo TLS) y preguntas 1–5 | Humano (decisión 20); 21 y 22 pendientes |
+| v3.3 | 2026-12-08 | Decisiones 21 (`DB_SSL_CA_PATH`), 22 (respuestas del DEV de la entrega 2) y 23 (aclaraciones del TESTER de la entrega 2) aprobadas; I3 cita la decisión 21. Sin cambio de comportamiento | Revisión del humano con el LEAD | Humano |
