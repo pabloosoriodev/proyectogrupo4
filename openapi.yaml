@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Comparador de precios — API pública de lectura
-  version: 0.2.0-hu03
+  version: 0.3.0-hu04
   description: >
-    Contrato de la API REST de solo lectura (ADR-0007). Incluye el endpoint de salud (Sprint 0) y, con
-    HU-03, la búsqueda de productos agrupados y la lista de categorías. El endpoint de precios por
-    comercio llega con HU-04. Cualquier cambio a este contrato lo hace el LEAD antes de que se
-    implemente. Contrato de comportamiento: `contratos/CONTRATO-HU-03.md` (v3).
+    Contrato de la API REST de solo lectura (ADR-0007). Incluye el endpoint de salud (Sprint 0), con HU-03
+    la búsqueda de productos agrupados y la lista de categorías, y con HU-04 los precios de un producto por
+    comercio. Cualquier cambio a este contrato lo hace el LEAD antes de que se
+    implemente. Contratos de comportamiento: `contratos/CONTRATO-HU-03.md` (v3.1) y `contratos/CONTRATO-HU-04.md` (v2).
 servers:
   - url: http://localhost:3000
     description: Desarrollo local (`npm run dev:api`)
@@ -147,6 +147,68 @@ paths:
                 $ref: "#/components/schemas/Error"
               example:
                 message: Servicio no disponible.
+  /v1/productos/{id}/precios:
+    get:
+      operationId: listarPreciosDeProducto
+      summary: Precios de un producto en cada comercio, de menor a mayor
+      description: >
+        Público, sin autenticación (HU-04). Devuelve un elemento por comercio activo: si un comercio tiene
+        varias publicaciones del mismo producto, se usa la de menor precio para comparar (oferta si existe; si
+        no, el regular; con empate, la de `fechaCaptura` más reciente y luego la de menor id). `precios` va
+        ordenado por `precioComparacion` ascendente y, con empate, por nombre de comercio. Un `id`
+        inexistente, que no es un número o sin precios activos responde 404. Precios en soles.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador del producto agrupado (el `id` que devuelve `GET /v1/productos`).
+          schema:
+            type: string
+          example: "130"
+      responses:
+        "200":
+          description: El producto y sus precios por comercio, del más barato al más caro.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreciosRespuesta"
+              example:
+                producto:
+                  id: "130"
+                  nombre: Leche Gloria Entera Lata 400 g
+                  marca: Gloria
+                  tamano: 400 g
+                precios:
+                  - comercio: Plaza Vea
+                    precioRegular: 5.9
+                    precioOferta: 4.9
+                    precioComparacion: 4.9
+                    url: https://www.plazavea.com.pe/leche-gloria/p
+                    fechaCaptura: "2026-12-09T11:05:00.000Z"
+                    actualizadoHoy: true
+                  - comercio: Wong
+                    precioRegular: 5.5
+                    precioOferta: null
+                    precioComparacion: 5.5
+                    url: https://www.wong.pe/leche-gloria/p
+                    fechaCaptura: "2026-12-08T09:00:00.000Z"
+                    actualizadoHoy: false
+        "404":
+          description: El producto no existe, el `id` no es un número o no tiene precios activos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Producto no encontrado.
+        "503":
+          description: La base de datos no está disponible o no responde a tiempo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Servicio no disponible.
 components:
   schemas:
     HealthOk:
@@ -232,3 +294,59 @@ components:
       properties:
         message:
           type: string
+
+    ProductoCabecera:
+      type: object
+      additionalProperties: false
+      required: [id, nombre, marca, tamano]
+      properties:
+        id:
+          type: string
+        nombre:
+          type: string
+        marca:
+          type: [string, "null"]
+        tamano:
+          type: [string, "null"]
+    PrecioComercio:
+      type: object
+      additionalProperties: false
+      required: [comercio, precioRegular, precioOferta, precioComparacion, url, fechaCaptura, actualizadoHoy]
+      properties:
+        comercio:
+          type: string
+          description: Nombre del comercio (por ejemplo `Wong`, `Plaza Vea`, `Metro`).
+        precioRegular:
+          type: number
+          minimum: 0
+          description: Precio regular en soles.
+        precioOferta:
+          type: [number, "null"]
+          minimum: 0
+          description: Precio de oferta en soles; nulo si no hay oferta.
+        precioComparacion:
+          type: number
+          minimum: 0
+          description: Oferta si existe; si no, el precio regular (RN-7).
+        url:
+          type: string
+          description: Enlace a la página del producto en la web del comercio, tal como se guardó.
+        fechaCaptura:
+          type: string
+          format: date-time
+          description: Fecha y hora (UTC) en que se obtuvo el precio.
+        actualizadoHoy:
+          type: boolean
+          description: Falso cuando el precio tiene más antigüedad que `HORAS_PRECIO_VIGENTE` (24 horas).
+    PreciosRespuesta:
+      type: object
+      additionalProperties: false
+      required: [producto, precios]
+      properties:
+        producto:
+          $ref: "#/components/schemas/ProductoCabecera"
+        precios:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/PrecioComercio"

@@ -1,14 +1,13 @@
 # CONTRATO — HU-04 Comparar precios de un producto entre comercios
 
 **Tipo:** Feature
-**Versión:** v1
-**Estado:** Pendiente de aprobación
+**Versión:** v2
+**Estado:** Aprobado (2026-12-09, humano)
 **Origen:** [`hus/HU-04-comparar-precios.md`](../hus/HU-04-comparar-precios.md)
 (PRD v1.2, CAMBIO-01) · Jira [KAN-4](https://grupo4aifirst.atlassian.net/browse/KAN-4)
 
 > Las líneas marcadas `DECISIÓN PROPUESTA` no vienen de la HU, del PRD, del TDD ni de un ADR.
-> Hasta que el humano las apruebe no son vinculantes: el TESTER y el DEV **no se invocan** con este
-> contrato mientras haya preguntas abiertas (ver "Preguntas abiertas para el humano").
+> El humano las aprobó todas el 2026-12-09 (decisiones 1 a 13).
 
 ---
 
@@ -41,7 +40,7 @@ No entran: ADR-0004, ADR-0005 y ADR-0006 (la agrupación y la búsqueda ya exist
    de `/buscar` y también escribiendo el enlace.
 3. **Las tablas `producto_grupo`, `publicacion` y `comercio`** de PostgreSQL, que el TESTER prepara con datos de
    prueba (por `INSERT`) para verificar la API.
-4. **`openapi.yaml`** (v0.3.0): lo escribe el LEAD al aprobarse este contrato (ADR-0007).
+4. **`openapi.yaml`** (v0.3.0): lo escribe el LEAD con la ruta de precios al aprobarse este contrato (ADR-0007).
 5. **`infra/template.yaml`**, verificada por revisión y `sam validate` (sin despliegue).
 
 ## Comportamiento
@@ -198,19 +197,19 @@ La página consume `GET /v1/productos/{id}/precios` a través de `VITE_API_URL`.
 
 | # | Decisión | Por qué hace falta | Estado |
 |---|---|---|---|
-| 1 | La respuesta es un objeto `{ producto, precios }` (no una lista) y cada precio trae `precioComparacion`; `comercio` es el nombre del comercio | ADR-0007 dice "lista" y no incluye los datos del producto, que la página necesita para el título y el aviso de un solo comercio; el TDD llama `precio` a lo que el ADR separa en regular y oferta | Pendiente |
-| 2 | `404` con `{ "message": "Producto no encontrado." }` para un `id` inexistente, un `id` que no es un número y un producto sin precios activos | El TDD solo pide 404 para un `id` inexistente | Pendiente |
-| 3 | Empate en el orden: por `comercio` ascendente | ADR-0007 pide ordenar por precio y no dice los desempates | Pendiente |
-| 4 | `fechaCaptura` en UTC con formato ISO 8601; la web la muestra como `dd/mm/aaaa hh:mm` en `America/Lima` | El PRD dice "la fecha en que se obtuvo" sin formato; la hora oficial del sistema es la del Perú (RN-5) | Pendiente |
-| 5 | `actualizadoHoy` = `false` cuando la antigüedad es **mayor** que `HORAS_PRECIO_VIGENTE` (24); la variable se configura en Parameter Store | El PRD fija 24 horas, y `CLAUDE.md` prohíbe configuraciones fijas en el código | Pendiente |
-| 6 | Los comercios inactivos no aparecen | Es la regla de HU-03 (D5); sin ella la comparación y la búsqueda se contradirían | Pendiente |
-| 7 | Con dos publicaciones del mismo comercio y el mismo precio para comparar, gana la de `fecha_captura` más reciente y, si coinciden, la de menor `id` | HU-02 dejó "un precio por comercio" sin decidir el empate | Pendiente |
-| 8 | Índice sobre `publicacion (grupo_id)` | La clave foránea de HU-02 no tiene índice y la consulta por producto filtra por esa columna | Pendiente |
-| 9 | El botón `Comparar precios` pasa a ser un enlace a `/productos/<id>` | HU-03 lo dejó "sin acción hasta HU-04" | Pendiente |
-| 10 | Textos, estados y comportamiento de la página (G2, G3, G12, G13 y G16) | La HU no fija estos mensajes | Pendiente |
-| 11 | Se resalta el precio más bajo; si hay empate se destacan todos; con un solo comercio no se destaca | La HU no dice qué pasa con empates ni con un solo comercio | Pendiente |
-| 12 | El enlace al comercio solo se muestra si la `url` es `http://` o `https://`, y abre en una pestaña nueva | La `url` viene del scraping de una web externa; un valor como `javascript:` sería un riesgo | Pendiente |
-| 13 | La ruta de precios la atiende la misma función del catálogo (`ProductosFunction`) | Evita una función nueva y más conexiones a la base | Pendiente |
+| 1 | La respuesta es un objeto `{ producto, precios }` (no una lista) y cada precio trae `precioComparacion`; `comercio` es el nombre del comercio | ADR-0007 dice "lista" y no incluye los datos del producto, que la página necesita para el título y el aviso de un solo comercio; el TDD llama `precio` a lo que el ADR separa en regular y oferta | Aprobada (humano, 2026-12-09) |
+| 2 | `404` con `{ "message": "Producto no encontrado." }` para un `id` inexistente, un `id` que no es un número y un producto sin precios activos | El TDD solo pide 404 para un `id` inexistente | Aprobada (humano, 2026-12-09) |
+| 3 | Empate en el orden: por `comercio` ascendente | ADR-0007 pide ordenar por precio y no dice los desempates | Aprobada (humano, 2026-12-09) |
+| 4 | `fechaCaptura` en UTC con formato ISO 8601; la web la muestra como `dd/mm/aaaa hh:mm` en `America/Lima` | El PRD dice "la fecha en que se obtuvo" sin formato; la hora oficial del sistema es la del Perú (RN-5) | Aprobada (humano, 2026-12-09) |
+| 5 | `actualizadoHoy` = `false` cuando la antigüedad es **mayor** que `HORAS_PRECIO_VIGENTE` (24); la variable se configura en Parameter Store | El PRD fija 24 horas, y `CLAUDE.md` prohíbe configuraciones fijas en el código | Aprobada (humano, 2026-12-09) |
+| 6 | Los comercios inactivos no aparecen | Es la regla de HU-03 (D5); sin ella la comparación y la búsqueda se contradirían | Aprobada (humano, 2026-12-09) |
+| 7 | Con dos publicaciones del mismo comercio y el mismo precio para comparar, gana la de `fecha_captura` más reciente y, si coinciden, la de menor `id` | HU-02 dejó "un precio por comercio" sin decidir el empate | Aprobada (humano, 2026-12-09) |
+| 8 | Índice sobre `publicacion (grupo_id)` | La clave foránea de HU-02 no tiene índice y la consulta por producto filtra por esa columna | Aprobada (humano, 2026-12-09) |
+| 9 | El botón `Comparar precios` pasa a ser un enlace a `/productos/<id>` | HU-03 lo dejó "sin acción hasta HU-04" | Aprobada (humano, 2026-12-09) |
+| 10 | Textos, estados y comportamiento de la página (G2, G3, G12, G13 y G16) | La HU no fija estos mensajes | Aprobada (humano, 2026-12-09) |
+| 11 | Se resalta el precio más bajo; si hay empate se destacan todos; con un solo comercio no se destaca | La HU no dice qué pasa con empates ni con un solo comercio | Aprobada (humano, 2026-12-09) |
+| 12 | El enlace al comercio solo se muestra si la `url` es `http://` o `https://`, y abre en una pestaña nueva | La `url` viene del scraping de una web externa; un valor como `javascript:` sería un riesgo | Aprobada (humano, 2026-12-09) |
+| 13 | La ruta de precios la atiende la misma función del catálogo (`ProductosFunction`) | Evita una función nueva y más conexiones a la base | Aprobada (humano, 2026-12-09) |
 
 ## Fuera del contrato (decide el DEV)
 
@@ -222,24 +221,17 @@ La página consume `GET /v1/productos/{id}/precios` a través de `VITE_API_URL`.
 
 ## Preguntas abiertas para el humano
 
-1. **Forma de la respuesta (decisión 1):** un objeto `{ producto, precios }`, con `precioComparacion` en cada precio y el
-   nombre del comercio. Se aparta de lo que dice el ADR-0007 ("lista") y del TDD (`precio`). ¿Se aprueba y se actualizan el
-   ADR y el TDD al cerrar HU-04?
-2. **404 (decisión 2):** un `id` inexistente, no numérico o sin precios activos responden 404. ¿O prefieres 400 para el que
-   no es un número?
-3. **Un precio por comercio y empates (decisiones 3 y 7):** gana la publicación con el menor precio para comparar; con empate,
-   la más reciente. ¿Se aprueba?
-4. **Horas de vigencia (decisión 5):** ¿se configuran con `HORAS_PRECIO_VIGENTE` (valor inicial 24) en Parameter Store, o 24
-   horas fijas en el código? La primera opción exige un parámetro más en la plantilla.
-5. **Fecha en la web (decisión 4):** `08/12/2026 04:05` en la hora del Perú. ¿Se aprueba el formato?
-6. **Destacado y enlace (decisiones 11 y 12):** se resaltan todos los comercios que empatan en el precio más bajo; con un solo
-   comercio no hay insignia; el enlace solo se muestra para `http` y `https`. ¿Se aprueba?
-7. **Índice en `publicacion (grupo_id)` (decisión 8):** requiere una migración nueva que el DEV ejecuta con tu confirmación.
-8. **Aprobación de las decisiones propuestas 1 a 13**, o los cambios que correspondan.
-9. **ADR-0007, TECH-DESIGN y Jira KAN-4:** ¿se actualizan al cerrar HU-04?
+Ninguna para construir: el humano aprobó el contrato completo el 2026-12-09, con las recomendaciones del LEAD
+(decisiones 1 a 13). Quedan **fuera de este contrato**, sin bloquear a TESTER ni DEV:
+
+- Actualizar el ADR-0007 (campos `precioRegular`, `precioOferta` y `precioComparacion`, y objeto `{ producto, precios }`) y el
+  TECH-DESIGN (que dice `precio`) **al cerrar HU-04**.
+- Reflejar los criterios en Jira KAN-4.
+- La conexión TLS a RDS (entrega 3 de DEPLOY-01), que también afecta a esta función.
 
 ## Changelog
 
 | Versión | Fecha | Cambio | Motivo | Aprobado por |
 |---|---|---|---|---|
 | v1 | 2026-12-09 | Versión inicial | Inicio de HU-04 (KAN-4) | — |
+| v2 | 2026-12-09 | Aprobado: decisiones 1 a 13 aprobadas tal como estaban | Revisión del humano | Humano |
