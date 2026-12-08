@@ -242,6 +242,7 @@ sin el bundle la conexión falla ("self-signed certificate in certificate chain"
 | 20 | Conexión a RDS con SSL **verificando** el certificado con el bundle de CA de RDS (`rejectUnauthorized: true`), nunca sin verificar | RDS es público (ADR-0003): sin verificar, la conexión no se protege de suplantación | Aprobada (humano, 2026-12-08) |
 | 21 | `DB_SSL_CA_PATH` opcional para usar otra CA (pruebas con un servidor TLS propio) | El TESTER necesita un servidor TLS de prueba para I4 e I5 | Pendiente |
 | 22 | Respuestas del DEV (entrega 2): `deploy:web -- dev`, CORS siempre desde `CorsAllowedOrigin`, `DbMasterUsername`, `DbEngineVersion` = `16`, sin `DbSsl` | Preguntas 1–5 de `DEV-DEPLOY-01-E2.md` | Pendiente |
+| 23 | Aclaraciones del TESTER (entrega 2): D2, en AWS las funciones siguen recibiendo `DB_SSL='true'` (la entrega 3 cambia cómo se verifica el certificado, no el valor); G5, el orden de checks es exacto y no se admiten comandos intermedios de `npm`, `sam` ni `aws` | Preguntas 1 y 2 de `TESTER-DEPLOY-01-E2.md` | Pendiente |
 | 19 | En `dev` el gate G5 omite `npm run test:integration` | Esas pruebas necesitan el RDS de `dev`, que crea el primer despliegue | Aprobada (humano, 2026-12-08) |
 
 ## Fuera del contrato (decide el DEV)
