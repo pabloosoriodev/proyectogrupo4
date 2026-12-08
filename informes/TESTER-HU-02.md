@@ -115,3 +115,13 @@ Sigue abierta una sola cosa, que no bloquea:
   se agrupan (paso 6 del algoritmo).
 - Datos de prueba por caso: dos comercios (Wong, Plaza Vea), un producto por comercio, un solo término
   de búsqueda; `brand` vacío cuando el caso lo pide.
+
+## Vuelta 1 del veredicto (correcciones del TESTER)
+
+- `[HU-01 B1]` ya no exige `grupo_id` nulo: exige no nulo y que apunte a una fila de `producto_grupo`.
+- Aislamiento del entorno: el proceso hijo de `npm run scrape:local` ya no lee el `.env`
+  (`tests/fixtures/sinDotenv.js`, cargado con `NODE_OPTIONS=--require`; anula `dotenv.config`). Solo recibe
+  las `DB_*` del `.env` más las variables que entrega cada prueba (`UMBRAL_SIMILITUD` = 0.6 en el
+  escenario de HU-01). Las pruebas "sin definir" ya no dependen del contenido del `.env`.
+- Resultado con el `.env` local (que define todas las variables): `npm run test:integration`,
+  **184 de 184 pasan**. NO VERIFICADO con un `.env` solo con `DB_*` (no se modificó el `.env` del usuario).

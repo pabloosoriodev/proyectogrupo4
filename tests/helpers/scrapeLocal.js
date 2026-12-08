@@ -4,15 +4,19 @@
  * Ejecuta `npm run scrape:local` (interfaz observable 1 del contrato HU-01) y espera a que termine.
  * No importa nada del código del DEV: solo el comando, su código de salida y su salida.
  *
- * Entorno del proceso: `.env` (si existe) < `process.env` < `entorno` de la prueba. Las claves de
- * `quitar` se eliminan del entorno resultante.
+ * Entorno del proceso: solo las `DB_*` del `.env` (credenciales de la base de pruebas) < `process.env`
+ * < `entorno` de la prueba. Las claves de `quitar` se eliminan del entorno resultante. El proceso
+ * hijo NO lee el `.env` (ver `fixtures/sinDotenv.js`): cada prueba entrega sus variables y lo que
+ * quita no reaparece desde el archivo del usuario.
  */
 
+const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const { RAIZ_REPO } = require('../fixtures/contrato');
 const { COMANDO_SCRAPE } = require('../fixtures/hu01/contratoHu01');
 const { leerDotEnv, registrosJson } = require('./apiLocal');
 
+const SIN_DOTENV = path.join(RAIZ_REPO, 'tests', 'fixtures', 'sinDotenv.js').replace(/\\/g, '/');
 const ES_WINDOWS = process.platform === 'win32';
 const ESPERA_SCRAPE_MS = Number(process.env.TEST_SCRAPE_TIMEOUT_MS || 120000);
 
@@ -25,8 +29,14 @@ const LINEA_DE_NPM = /^(>|npm (warn|notice|error|ERR!)\b)/;
  *   duracionMs: number}>}
  */
 function ejecutarScrapeLocal({ entorno = {}, quitar = [] } = {}) {
-  const env = { ...leerDotEnv(), ...process.env, ...entorno };
+  const credencialesDeBase = Object.fromEntries(
+    Object.entries(leerDotEnv()).filter(([clave]) => clave.startsWith('DB_')),
+  );
+  const env = { ...credencialesDeBase, ...process.env, ...entorno };
   for (const clave of quitar) delete env[clave];
+  env.NODE_OPTIONS = [process.env.NODE_OPTIONS, `--require "${SIN_DOTENV}"`]
+    .filter(Boolean)
+    .join(' ');
 
   const inicio = Date.now();
   const lineas = [];

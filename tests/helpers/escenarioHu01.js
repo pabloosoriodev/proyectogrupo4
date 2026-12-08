@@ -104,6 +104,8 @@ async function prepararEscenario({
     [VARIABLES.timeout]: String(timeoutMs),
     [VARIABLES.userAgent]: userAgent,
     [VARIABLES.dlq]: rutaDlq,
+    // Desde HU-02 el comando exige el umbral; el proceso no lee el `.env` (scrapeLocal.js).
+    UMBRAL_SIMILITUD: '0.6',
   };
 
   return {
