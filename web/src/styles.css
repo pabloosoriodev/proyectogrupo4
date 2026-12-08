@@ -201,3 +201,70 @@ a {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 1rem;
+}
+
+.product-detail__meta {
+  display: flex;
+  gap: 0.75rem;
+  color: var(--color-muted);
+}
+
+.precios {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.precio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.precio--mas-barato {
+  border-color: #1a7f37;
+  box-shadow: 0 0 0 1px #1a7f37;
+}
+
+.precio__comercio {
+  font-weight: 600;
+}
+
+.precio__insignia {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #1a7f37;
+  color: #ffffff;
+  font-size: 0.8rem;
+}
+
+.precio__valor {
+  font-weight: 700;
+}
+
+.precio__regular {
+  margin-left: 0.5rem;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.precio__fecha {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.precio__aviso {
+  color: #b54708;
+  font-size: 0.9rem;
+}

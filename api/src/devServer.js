@@ -2,9 +2,15 @@
 // API Gateway HTTP API (payload 2.0) y llama al mismo handler que corre en Lambda.
 const http = require('node:http');
 const { randomUUID } = require('node:crypto');
-const { getApiConfig, getBusquedaLocalConfig, logger } = require('@proyectogrupo4/shared');
+const {
+  getApiConfig,
+  getBusquedaLocalConfig,
+  getPreciosLocalConfig,
+  logger,
+} = require('@proyectogrupo4/shared');
 const categorias = require('./handlers/categorias');
 const health = require('./handlers/health');
+const precios = require('./handlers/precios');
 const productos = require('./handlers/productos');
 
 const ROUTES = {
@@ -12,6 +18,46 @@ const ROUTES = {
   'GET /v1/productos': productos.handler,
   'GET /v1/categorias': categorias.handler,
 };
+
+// Rutas con parámetros de ruta, como las de API Gateway: `routeKey` con {nombre}.
+const PARAMETRIC_ROUTES = [
+  {
+    method: 'GET',
+    pattern: /^\/v1\/productos\/([^/]+)\/precios$/,
+    routeKey: 'GET /v1/productos/{id}/precios',
+    names: ['id'],
+    handler: precios.handler,
+  },
+];
+
+function decodeSegment(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+// Devuelve { handler, routeKey, pathParameters } o null si la ruta no existe.
+function resolveRoute(method, pathname) {
+  const handler = ROUTES[`${method} ${pathname}`];
+  if (handler) {
+    return { handler, routeKey: `${method} ${pathname}` };
+  }
+  for (const route of PARAMETRIC_ROUTES) {
+    const match = route.method === method ? route.pattern.exec(pathname) : null;
+    if (match) {
+      return {
+        handler: route.handler,
+        routeKey: route.routeKey,
+        pathParameters: Object.fromEntries(
+          route.names.map((name, index) => [name, decodeSegment(match[index + 1])]),
+        ),
+      };
+    }
+  }
+  return null;
+}
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -22,14 +68,15 @@ function readBody(req) {
   });
 }
 
-function toHttpApiEvent(req, url, body, requestId) {
-  const routeKey = `${req.method} ${url.pathname}`;
+function toHttpApiEvent(req, url, body, requestId, route = {}) {
+  const routeKey = route.routeKey ?? `${req.method} ${url.pathname}`;
   return {
     version: '2.0',
     routeKey,
     rawPath: url.pathname,
     rawQueryString: url.search.replace(/^\?/, ''),
     headers: req.headers,
+    pathParameters: route.pathParameters,
     queryStringParameters: url.search ? Object.fromEntries(url.searchParams) : undefined,
     requestContext: {
       http: {
@@ -58,15 +105,15 @@ async function handleRequest(req, res) {
   const requestId = randomUUID();
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
-    const handler = ROUTES[`${req.method} ${url.pathname}`];
-    if (!handler) {
+    const route = resolveRoute(req.method, url.pathname);
+    if (!route) {
       // Mismo cuerpo que devuelve API Gateway HTTP API para una ruta inexistente.
       sendJson(res, 404, { message: 'Not Found' });
       return;
     }
     const body = await readBody(req);
-    const event = toHttpApiEvent(req, url, body, requestId);
-    const result = await handler(event, { awsRequestId: requestId });
+    const event = toHttpApiEvent(req, url, body, requestId, route);
+    const result = await route.handler(event, { awsRequestId: requestId });
     res.writeHead(result.statusCode, result.headers);
     res.end(result.body);
   } catch (error) {
@@ -93,6 +140,8 @@ async function main() {
     const { port } = getApiConfig();
     // HU-03, caso H3: sin UMBRAL_BUSQUEDA o RESULTADOS_POR_PAGINA válidos la API no arranca.
     getBusquedaLocalConfig();
+    // HU-04, caso E2: sin HORAS_PRECIO_VIGENTE válida la API no arranca.
+    getPreciosLocalConfig();
     const server = createDevServer();
     server.on('error', (error) => {
       logger.error('El servidor de desarrollo de la API no pudo arrancar', {

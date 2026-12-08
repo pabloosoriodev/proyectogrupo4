@@ -312,6 +312,8 @@ Resources:
           # Solo los nombres; los valores (iniciales 0.3 y 20) viven en Parameter Store (ADR-0010).
           UMBRAL_BUSQUEDA_PARAMETER_NAME: !Sub '/comparador/${Entorno}/UMBRAL_BUSQUEDA'
           RESULTADOS_POR_PAGINA_PARAMETER_NAME: !Sub '/comparador/${Entorno}/RESULTADOS_POR_PAGINA'
+          # HU-04: solo el nombre; el valor (inicial 24) vive en Parameter Store (ADR-0010).
+          HORAS_PRECIO_VIGENTE_PARAMETER_NAME: !Sub '/comparador/${Entorno}/HORAS_PRECIO_VIGENTE'
       Policies:
         - SSMParameterReadPolicy:
             ParameterName: !Sub 'comparador/${Entorno}/db/api'
@@ -319,6 +321,8 @@ Resources:
             ParameterName: !Sub 'comparador/${Entorno}/UMBRAL_BUSQUEDA'
         - SSMParameterReadPolicy:
             ParameterName: !Sub 'comparador/${Entorno}/RESULTADOS_POR_PAGINA'
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub 'comparador/${Entorno}/HORAS_PRECIO_VIGENTE'
       Events:
         GetProductos:
           Type: HttpApi
@@ -331,6 +335,12 @@ Resources:
           Properties:
             ApiId: !Ref HttpApi
             Path: /v1/categorias
+            Method: GET
+        GetPrecios:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/productos/{id}/precios
             Method: GET
 
   # --- HU-01: scraping diario (ADR-0001, ADR-0011; decisiones 15 y 16) ---
