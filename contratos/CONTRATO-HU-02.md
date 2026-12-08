@@ -1,7 +1,7 @@
 # CONTRATO — HU-02 Reconocer el mismo producto por nombre similar
 
 **Tipo:** Feature
-**Versión:** v3
+**Versión:** v4
 **Estado:** Aprobado (2026-12-08, humano)
 **Origen:** [`hus/HU-02-reconocer-mismo-producto.md`](../hus/HU-02-reconocer-mismo-producto.md)
 (PRD v1.2, CAMBIO-01) · Jira [KAN-2](https://grupo4aifirst.atlassian.net/browse/KAN-2)
@@ -125,7 +125,7 @@ puede quedar en dos grupos; dos productos distintos no deben quedar en uno.
 | G3 Marcas distintas | "Arroz Costeño 1 kg" (`brand` "Costeño") y "Arroz Paisana 1 kg" (`brand` "Paisana") | **Distinto** `grupo_id`: 2 grupos | Crit. 4; TDD HU-02 viñeta 4 |
 | G4 Marca y tamaño distintos pase lo que pase | Dos productos con marca distinta y `UMBRAL_SIMILITUD` = 0 | Siguen en grupos distintos (la marca y el tamaño no dependen del umbral) | ADR-0005 consecuencias |
 | G5 Producto nuevo | Un producto sin ningún grupo con su marca y tamaño, o cuyo mejor candidato no supera el umbral | Se crea **un** `producto_grupo` nuevo y la publicación apunta a él | Crit. 7; TDD HU-02 viñeta 6 |
-| G6 Grupo recién creado | Cualquier `producto_grupo` creado | Tiene `marca_normalizada`, `tamano_valor`, `tamano_unidad`, `multiplo`, `variantes` y `resto_normalizado` según N1–N6, M y D y `nombre_display` igual al `nombre_original` de la publicación que lo creó | TDD modelo de datos; decisión 19 |
+| G6 Grupo recién creado | Cualquier `producto_grupo` creado | Tiene `marca_normalizada`, `tamano_valor`, `tamano_unidad`, `multiplo`, `variantes` y `resto_normalizado` según N1–N6, M y D y `nombre_display` igual al `nombre_original` de la publicación que lo creó. **El orden de procesamiento de los comercios no está fijado** (decisión 27): la prueba verifica que `nombre_display` sea igual al `nombre_original` de **alguna** publicación del grupo | TDD modelo de datos; decisiones 19 y 27 |
 | G7 Dos publicaciones del mismo comercio | Wong tiene dos publicaciones (`url` distintas) del mismo producto | Las dos quedan con el mismo `grupo_id`; **las dos filas se conservan** | Crit. 6 (parte de datos); decisión de HU-01 sobre `url` única por comercio |
 | G8 Empate | Dos grupos candidatos con la misma similitud máxima | Gana el de menor `id` | `DECISIÓN PROPUESTA` #4 |
 | G9 Sin marca | Dos productos de comercios distintos, sin `brand` y sin marca inferible (M2), con el mismo tamaño y nombres casi iguales (similitud > umbral) | `marca_normalizada` nula en el grupo; las dos publicaciones tienen el **mismo** `grupo_id` | Decisión 12 |
@@ -239,7 +239,7 @@ tildes ni mayúsculas) y por palabras completas.
 | R4 Publicación ya agrupada | La web cambia el precio de una publicación que ya tiene `grupo_id` | Se actualizan sus precios y `fecha_captura` (caso B3 de HU-01); conserva su `grupo_id` | Caso B3 de HU-01; `DECISIÓN PROPUESTA` #7 |
 | R5 Publicaciones previas de HU-01 | `publicacion` con filas de HU-01 con `grupo_id` nulo | Quedan agrupadas en la primera ejecución de `npm run scrape:local` posterior a la migración | Decisión 11 de HU-01 (grupo nulo hasta HU-02); `DECISIÓN PROPUESTA` #8 |
 | R6 Producto que ya no aparece | Una publicación agrupada que hoy no publica la web | Su fila y su `grupo_id` se conservan sin cambios; el grupo no se borra | Caso B4 y decisión 6 de HU-01 |
-| R7 Resumen de agrupación | Cualquier ejecución | Por cada comercio guardado, un log `info` con `message` = `"Agrupación terminada"`, `comercio` (slug), `gruposCreados` y `publicacionesAgrupadas`. El log final de HU-01 (`"Actualización diaria terminada"`) no cambia | Caso E3 de HU-01; `DECISIÓN PROPUESTA` #9 |
+| R7 Resumen de agrupación | Cualquier ejecución | Por cada comercio guardado, un log `info` con `message` = `"Agrupación terminada"`, `comercio` (slug), `gruposCreados` (grupos nuevos creados en esa ejecución para ese comercio) y `publicacionesAgrupadas` (publicaciones de ese comercio cuyo `grupo_id` pasó de nulo a no nulo en esa ejecución, sean las que crearon un grupo o las que se unieron a uno; **no** cuenta las que ya tenían grupo; decisión 26). El log final de HU-01 (`"Actualización diaria terminada"`) no cambia | Caso E3 de HU-01; `DECISIÓN PROPUESTA` #9 |
 
 ### I. Base de datos y plantilla
 
@@ -338,6 +338,8 @@ mensaje `"Actualización diaria terminada"`). HU-02 solo **agrega**:
 | 15 | Marcas por una clave opcional `marcas` del JSON de comercios (pregunta 6 de v1) | Aprobada (humano, 2026-12-08) |
 | 16 | Parámetro `/comparador/{entorno}/UMBRAL_SIMILITUD` (pregunta 7 de v1) | Aprobada (humano, 2026-12-08) |
 | 20 | Estrategia híbrida del ADR-0005 (enmendado 2026-12-08): términos genéricos, variantes incompatibles que impiden agrupar, reglas de resto vacío, `similarity()` del resto, prioridad a evitar falsos positivos. Reemplaza a la 11 | Aprobada (humano, 2026-12-08) |
+| 26 | `publicacionesAgrupadas` cuenta las publicaciones del comercio que recibieron grupo en esa ejecución (de nulo a no nulo) | Pregunta 2 del TESTER | Aprobada (humano, 2026-12-08) |
+| 27 | No se fija el orden de procesamiento de los comercios; `nombre_display` se verifica contra cualquier publicación del grupo | Pregunta 3 del TESTER; en AWS cada comercio es un mensaje de SQS | Aprobada (humano, 2026-12-08) |
 | 19 | `nombre_display` de un grupo nuevo = `nombre_original` de la publicación que lo crea (pregunta 4 de v1) | Aprobada (humano, 2026-12-08) |
 
 ## Fuera del contrato (decide el DEV)
@@ -365,3 +367,4 @@ sin bloquear a TESTER ni DEV:
 | v2 | 2026-12-08 | Decisiones 11–16 y 19: texto de comparación completo; sin marca y sin tamaño se agrupan, multipaquetes aparte (casos G9–G12, `multiplo`); criterio 6 solo datos (P2); sin `categoria` (I1); marcas por clave opcional `marcas` (sección M); parámetro `/comparador/{entorno}/UMBRAL_SIMILITUD` (U3); `nombre_display` (G6). Decisiones propuestas 17 y 18 | Respuestas del humano a la v1 | Humano (decisiones 11–16 y 19); propuestas 1–10, 17 y 18 en revisión |
 | v2 (rev.) | 2026-12-08 | El ADR-0005 se mantiene: se compara el resto del nombre (decisión 20, reemplaza a la 11). G1 queda bloqueado (pregunta 1) | Decisión del humano | Humano |
 | v3 | 2026-12-08 | Estrategia híbrida del ADR-0005 enmendado: algoritmo en 7 pasos, claves duras con `multiplo` y variantes, secciones V, E y D, G1 desbloqueado, índices y columnas ajustados, decisión 20 reemplazada, decisiones propuestas 21–25 | Decisión del humano (enmienda del ADR-0005, resolución del conflicto con el criterio 2) | Humano (decisión 20 y propuestas 1–10, 17, 18 y 21–25) |
+| v4 | 2026-12-08 | R7: qué cuenta `publicacionesAgrupadas` y `gruposCreados`; G6 sin orden fijo de comercios; decisiones 26 y 27 | Preguntas 2 y 3 del TESTER (informe `TESTER-HU-02.md`) | Humano |
