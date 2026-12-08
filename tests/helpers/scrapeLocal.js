@@ -20,11 +20,13 @@ const ESPERA_SCRAPE_MS = Number(process.env.TEST_SCRAPE_TIMEOUT_MS || 120000);
 const LINEA_DE_NPM = /^(>|npm (warn|notice|error|ERR!)\b)/;
 
 /**
+ * Ejecuta `npm run <script>` (un script del contrato, sin argumentos) y espera a que termine.
+ * @param {string} script
  * @param {{entorno?: Record<string,string>, quitar?: string[]}} opciones
  * @returns {Promise<{codigo: number, lineas: string[], logs: object[], lineasNoJson: string[],
  *   duracionMs: number}>}
  */
-function ejecutarScrapeLocal({ entorno = {}, quitar = [] } = {}) {
+function ejecutarComandoNpm(script, { entorno = {}, quitar = [] } = {}) {
   const env = { ...leerDotEnv(), ...process.env, ...entorno };
   for (const clave of quitar) delete env[clave];
 
@@ -34,9 +36,14 @@ function ejecutarScrapeLocal({ entorno = {}, quitar = [] } = {}) {
 
   // Igual que en apiLocal: en Windows `npm` es un .cmd; se pasa como una sola cadena fija.
   const proceso = spawn(
-    ES_WINDOWS ? `npm run ${COMANDO_SCRAPE}` : 'npm',
-    ES_WINDOWS ? [] : ['run', COMANDO_SCRAPE],
-    { cwd: RAIZ_REPO, env, shell: ES_WINDOWS, stdio: ['ignore', 'pipe', 'pipe'] },
+    ES_WINDOWS ? `npm run ${script}` : 'npm',
+    ES_WINDOWS ? [] : ['run', script],
+    {
+      cwd: RAIZ_REPO,
+      env,
+      shell: ES_WINDOWS,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
   );
 
   const alRecibir = (fragmento) => {
@@ -56,7 +63,7 @@ function ejecutarScrapeLocal({ entorno = {}, quitar = [] } = {}) {
       }
       reject(
         new Error(
-          `\`npm run ${COMANDO_SCRAPE}\` no terminó en ${ESPERA_SCRAPE_MS} ms. Salida:\n${lineas.join('\n')}`,
+          `\`npm run ${script}\` no terminó en ${ESPERA_SCRAPE_MS} ms. Salida:\n${lineas.join('\n')}`,
         ),
       );
     }, ESPERA_SCRAPE_MS);
@@ -89,9 +96,14 @@ function ejecutarScrapeLocal({ entorno = {}, quitar = [] } = {}) {
   });
 }
 
+/** `npm run scrape:local` (interfaz observable 1 del contrato HU-01). */
+function ejecutarScrapeLocal(opciones = {}) {
+  return ejecutarComandoNpm(COMANDO_SCRAPE, opciones);
+}
+
 /** Resumen legible de una ejecución para los mensajes de error. */
 function describirEjecucion({ codigo, lineas }) {
   return `código ${codigo}; salida:\n${lineas.join('\n')}`;
 }
 
-module.exports = { ejecutarScrapeLocal, describirEjecucion };
+module.exports = { ejecutarComandoNpm, ejecutarScrapeLocal, describirEjecucion };

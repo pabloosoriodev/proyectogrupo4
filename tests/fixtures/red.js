@@ -23,11 +23,19 @@ function puertoCerrado() {
   });
 }
 
-/** Credenciales ficticias para apuntar la API a una base falsa o inexistente. */
+/**
+ * Credenciales ficticias para apuntar la API o el scraper a una base falsa o inexistente. Pisan
+ * también las variables por proceso de DEPLOY-01 (A4, decisión 3), para que las reales de `.env`
+ * nunca se envíen a un servidor de prueba.
+ */
 const CREDENCIALES_FICTICIAS = Object.freeze({
   DB_NAME: 'tester_sin_base',
   DB_USER: 'tester',
   DB_PASSWORD: 'tester',
+  DB_API_USER: 'tester',
+  DB_API_PASSWORD: 'tester',
+  DB_SCRAPER_USER: 'tester',
+  DB_SCRAPER_PASSWORD: 'tester',
 });
 
 module.exports = { HOST_SIN_RESPUESTA, HOST_LOCAL, puertoCerrado, CREDENCIALES_FICTICIAS };
