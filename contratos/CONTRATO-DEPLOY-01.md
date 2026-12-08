@@ -1,7 +1,7 @@
 # CONTRATO — DEPLOY-01 Preparación del despliegue
 
 **Tipo:** Feature
-**Versión:** v3
+**Versión:** v3.1
 **Estado:** Aprobado (v3, 2026-12-08, humano; la v2 se aprobó el 2026-11-26). Se construye en **dos entregas** (ver "Entregas").
 **Origen:** [`DEPLOY-PLAN.md`](../DEPLOY-PLAN.md) (aprobado por el humano el 2026-11-26, con los
 valores de SEC-02 decididos por el LEAD; enmendado el 2026-12-08 por [`docs/cambios/CAMBIO-02-entorno-dev-aws.md`](../docs/cambios/CAMBIO-02-entorno-dev-aws.md)) y [`SECURITY-REPORT.md`](../SECURITY-REPORT.md) SEC-01 y
@@ -69,7 +69,7 @@ archivo):
 | A2 Scraper escribe precios | Conectado como `comparador_scraper`: `SELECT`, `INSERT` y `UPDATE` en `comercio` y `publicacion`, y `DELETE` en `publicacion` | Los tres primeros funcionan; `DELETE` falla con `42501` (decisión 6 de HU-01: no se borra) | ADR-0003; HU-01 |
 | A3 Nadie más cambia el esquema | Como `comparador_api` o `comparador_scraper`: `CREATE TABLE x (id int)` | Falla con `42501` | ADR-0003 |
 | A4 Cada proceso usa su usuario | `npm run dev:api` y `npm run scrape:local` | La API se conecta con `DB_API_USER`/`DB_API_PASSWORD` y el scraper con `DB_SCRAPER_USER`/`DB_SCRAPER_PASSWORD`. `db:migrate` y `db:check` siguen con `DB_USER`/`DB_PASSWORD` | Decisión 3 |
-| A5 Todo lo anterior sigue en verde | Las 85 pruebas de integración y las 22 unitarias, adaptadas a A4 | Código 0 | Sprint 0 y HU-01 |
+| A5 Todo lo anterior sigue en verde | **Todas** las pruebas de integración y unitarias existentes (Sprint 0, HU-01 y HU-02), adaptadas a A4; el criterio es "todo en verde", no un número (v3.1, aclaración 3) | Código 0 | Sprint 0 y HU-01 |
 | A6 Idempotente | `setup-local.sql` ejecutado dos veces | Sin errores; solo actualiza contraseñas y permisos | Patrón de la aclaración 18 |
 
 ### B. Secretos fuera de las variables de entorno (SEC-01, ADR-0010)
@@ -78,7 +78,7 @@ archivo):
 |---|---|---|---|
 | B1 Sin contraseñas en la plantilla | Revisión de `infra/template.yaml` | Ninguna función tiene `DB_PASSWORD`, `DB_API_PASSWORD` ni `DB_SCRAPER_PASSWORD` en `Environment`; no existe el parámetro `DbPassword` | SEC-01 |
 | B2 Una credencial por función | Revisión de la plantilla | Cada función que usa la base recibe solo el **nombre** de su parámetro en `DB_CREDENTIALS_PARAMETER`: `/comparador/${Entorno}/db/api` (salud), `/comparador/${Entorno}/db/scraper` (scraper y orquestador) | Decisión 4 |
-| B3 Permiso mínimo | Revisión de la plantilla | Cada función tiene `ssm:GetParameter` **solo** sobre su propio parámetro | SEC-01; ADR-0010 |
+| B3 Permiso mínimo | Revisión de la plantilla | Cada función tiene `ssm:GetParameter` sobre su **propio parámetro de credenciales** y sobre los parámetros de **configuración** que necesita (el orquestador, `/comparador/${Entorno}/comercios`; el scraper, `/comparador/${Entorno}/UMBRAL_SIMILITUD`). **Ninguna** puede leer las credenciales de otra función, ni por comodines (v3.1, aclaración 1) | SEC-01; ADR-0010; HU-01; HU-02 U3 |
 | B4 Formato del secreto | Documentación en `.env.example` | El `SecureString` es un JSON `{ "user": "...", "password": "..." }` | Decisión 4 |
 | B5 Local no cambia | Sin `DB_CREDENTIALS_PARAMETER` | Se usan las variables de A4; nunca se llama a AWS en local | Decisión 4 |
 
@@ -113,7 +113,7 @@ archivo):
 
 | Caso | Entrada | Salida esperada | Origen |
 |---|---|---|---|
-| E1 `samconfig.toml` | `infra/samconfig.toml`, entornos `dev` y `prod` | Dos entornos. `dev`: `stack_name = "comparador-dev"`, `region = "us-east-2"`. `prod`: `stack_name = "comparador-prod"`, `region = "us-east-1"`. En los dos: `confirm_changeset = true`, `capabilities = "CAPABILITY_IAM"`, `resolve_s3 = true` y `parameter_overrides` con todos los parámetros que no son secretos (`Entorno`, `HabilitarWeb` y `DbDeletionProtection` distintos por entorno) | DEPLOY-PLAN; CAMBIO-02 |
+| E1 `samconfig.toml` | `infra/samconfig.toml`, entornos `dev` y `prod` | Dos entornos. `dev`: `stack_name = "comparador-dev"`, `region = "us-east-2"`. `prod`: `stack_name = "comparador-prod"`, `region = "us-east-1"`. En los dos: `confirm_changeset = true`, `capabilities = "CAPABILITY_IAM"`, `resolve_s3 = true` y `parameter_overrides` con todos los parámetros que no son secretos (`Entorno` distinto por entorno). En la entrega 1 `HabilitarWeb` y `DbDeletionProtection` aún no existen en la plantilla; en la entrega 2 pasan a ser obligatorios y distintos por entorno: `false` y `false` en `dev`, `true` y `true` en `prod` (v3.1, aclaración 2) | DEPLOY-PLAN; CAMBIO-02 |
 | E2 Sin secretos | Búsqueda en `infra/samconfig.toml` | Ninguna contraseña, clave ni token | SEC-01; `CLAUDE.md` |
 
 ### F. Versión de Node obligatoria
@@ -238,3 +238,4 @@ Las dudas nuevas del TESTER o del DEV se escalan al humano y generan una nueva v
 | v1 | 2026-11-26 | Versión inicial | `DEPLOY-PLAN.md` aprobado; SEC-01 y SEC-02 bloquean el primer despliegue | — |
 | v2 | 2026-11-26 | Dos entregas (sección "Entregas"); decisiones 1–13 aprobadas | Respuestas del humano a las preguntas 1–3 de v1 | Humano |
 | v3 | 2026-12-08 | Entorno `dev` en AWS (`us-east-2`) además de `prod`: D10–D13, `samconfig.toml` por entorno, `deploy:dev`, G1/G3/G5/G7 por entorno, H0, nombres y condiciones previas; decisiones 14–19 | CAMBIO-02 | Humano (2026-12-08) |
+| v3.1 | 2026-12-08 | Aclaraciones del TESTER, sin cambio de comportamiento: B3 (credenciales propias más la configuración que cada función necesita), E1 (`HabilitarWeb` y `DbDeletionProtection` obligatorios desde la entrega 2) y A5 ("todo en verde", sin número) | Preguntas 1–3 de `TESTER-DEPLOY-01-E1.md` | Humano (2026-12-08) |
