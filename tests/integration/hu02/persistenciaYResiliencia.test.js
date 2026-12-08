@@ -226,7 +226,12 @@ describe('[HU-02 R] persistencia, resiliencia y repetición', () => {
     for (const fila of sinGrupo) expect(fila.grupo_id).toBeNull();
     expect(await contarGrupos()).toBe(0);
 
-    await ejecutarBien(escenario);
+    const ejecucion = await ejecutarBien(escenario);
+
+    // Decisión 26: las dos pasaron de grupo nulo a no nulo en esta ejecución.
+    expect(
+      ejecucion.logs.filter((log) => log.message === MENSAJE_AGRUPACION && log.comercio === SLUG_A),
+    ).toEqual([expect.objectContaining({ gruposCreados: 2, publicacionesAgrupadas: 2 })]);
 
     const filas = await publicacionesConGrupo(SLUG_A);
     expect(filas).toHaveLength(2);
@@ -300,16 +305,40 @@ describe('[HU-02 R] persistencia, resiliencia y repetición', () => {
         for (const campo of CAMPOS_LOG_AGRUPACION) expect(resumen).toHaveProperty(campo);
         expect(Number.isInteger(resumen.gruposCreados)).toBe(true);
         expect(Number.isInteger(resumen.publicacionesAgrupadas)).toBe(true);
-        // El contrato no define con exactitud qué cuenta `publicacionesAgrupadas`: pregunta al LEAD
-        // en el informe; aquí solo se exige que sea un entero.
-        expect(resumen.publicacionesAgrupadas).toBeGreaterThanOrEqual(0);
+        // Decisión 26: las que pasaron de grupo nulo a no nulo, hayan creado el grupo o se hayan unido.
+        expect(resumen.publicacionesAgrupadas).toBe(2);
       }
       // Hay 3 grupos distintos en total: Coca Cola 1.5L (2 publicaciones), Arroz Costeño y Paisana.
+      // El orden de los comercios no está fijado (decisión 27): solo se exige la suma.
       expect(resumenes.reduce((suma, { gruposCreados }) => suma + gruposCreados, 0)).toBe(3);
       expect(await contarGrupos()).toBe(3);
 
       const finales = ejecucion.logs.filter((log) => log.message === MENSAJE_FINAL);
       expect(finales).toEqual([expect.objectContaining({ comerciosOk: 2, comerciosFallidos: 1 })]);
+    });
+
+    test('segunda ejecución con las mismas webs: gruposCreados y publicacionesAgrupadas son 0 (las que ya tenían grupo no cuentan, decisión 26)', async () => {
+      const escenario = await ctx.preparar({
+        comercios: [
+          {
+            clave: 'wong',
+            catalogo: catalogoDe(prod('Coca Cola 1.5L', COCA, { link: '/r7-a/p' })),
+          },
+          {
+            clave: 'plazaVea',
+            catalogo: catalogoDe(prod('Gaseosa Coca-Cola 1,5 L', 'Coca-Cola', { link: '/r7-b/p' })),
+          },
+        ],
+      });
+      await ejecutarBien(escenario);
+
+      const ejecucion = await ejecutarBien(escenario);
+
+      const resumenes = ejecucion.logs.filter((log) => log.message === MENSAJE_AGRUPACION);
+      expect(resumenes.map(({ comercio }) => comercio).sort()).toEqual([SLUG_A, SLUG_B].sort());
+      for (const resumen of resumenes) {
+        expect(resumen).toMatchObject({ gruposCreados: 0, publicacionesAgrupadas: 0 });
+      }
     });
   });
 });

@@ -1,6 +1,6 @@
 # Informe TESTER — HU-02 Reconocer el mismo producto por nombre similar
 
-**Contrato:** `contratos/CONTRATO-HU-02.md` v3 (Aprobado) · **Rama:** `feature/hu-02-agrupacion` ·
+**Contrato:** `contratos/CONTRATO-HU-02.md` **v4** (Aprobado) · **Rama:** `feature/hu-02-agrupacion` ·
 **Fecha:** 2026-12-08
 
 Pruebas de caja negra sobre la interfaz observable del contrato: `npm run scrape:local`, las tablas
@@ -15,7 +15,7 @@ ninguna ruta del DEV.
 | Se ejecutan sin base | U4, M6 y D3 (configuración inválida): el comando debe salir con código ≠ 0 antes de pedir ninguna web |
 | Por revisión | U2, U3, D4, I7 y partes de I3, I4, I6, I8 (ver más abajo) |
 
-En la última corrida local: 98 pruebas de HU-02 escritas en 5 suites (6 pasan, 77 `NO EJECUTADAS`,
+En la última corrida local: 99 pruebas de HU-02 escritas en 5 suites (6 pasan, 78 `NO EJECUTADAS`,
 15 de M6/D3 fallan porque la configuración inválida todavía no se rechaza). **No se interpretan como
 hallazgos**: las escribí sin el código del DEV (playbook, paso 6).
 
@@ -88,19 +88,22 @@ Revisión sugerida para el LEAD, sobre rutas del DEV que el TESTER no abre:
   "Datos reales").
 - **Similitud de E5 contra `pg_trgm`:** ver pregunta 1.
 
-## Preguntas al LEAD (el contrato no lo dice; no se decidió)
+## Preguntas al LEAD
 
-1. **E5 / `pg_trgm`.** No se pudo confirmar contra `pg_trgm` porque `comparador_test` no está
-   disponible. Con una implementación propia de trigramas (3 caracteres, relleno de espacios, igual que
-   `pg_trgm`) da `similarity('arroz extra', 'arroz superior')` = 0.2857, que coincide con el ≈ 0.29 del
-   contrato. La prueba `[E5]` queda escrita: exige 0.24 < valor < 0.34 contra la base real y, si no se
-   cumple, se escribe la pregunta; no se ajusta. Lo mismo para el par de U1 (0.50 calculado a mano).
-2. **R7: qué cuenta `publicacionesAgrupadas`.** ¿Son todas las publicaciones del comercio que quedaron
-   con grupo en esa ejecución (incluidas las que ya lo tenían), solo las que recibieron grupo en esa
-   ejecución, o solo las que se unieron a un grupo existente? La prueba solo exige que sea un entero ≥ 0.
-   `gruposCreados` sí se verifica (suma 3 en el escenario de la prueba).
-3. **Orden de procesamiento de los comercios.** Las pruebas no suponen orden (el contrato lo deja
-   abierto); si el LEAD quiere fijarlo, `nombre_display` (G6) se podría verificar con exactitud.
+Las dos preguntas abiertas de la v3 quedaron resueltas en la **v4** y las pruebas se ajustaron:
+
+- **R7 (decisión 26):** `publicacionesAgrupadas` cuenta las publicaciones que pasaron de grupo nulo a no
+  nulo en esa ejecución. `[R7]` exige 2 por comercio en la primera ejecución, 0 y 0 (`gruposCreados` y
+  `publicacionesAgrupadas`) en la segunda, y `[R5]` exige 2 y 2 para publicaciones de HU-01.
+- **G6 (decisión 27):** el orden de los comercios no está fijado. `[G6]` verifica que `nombre_display` sea el
+  `nombre_original` de alguna publicación del grupo; `[R7]` solo exige la suma de `gruposCreados`.
+
+Sigue abierta una sola cosa, que no bloquea:
+
+1. **E5 / `pg_trgm`.** No se pudo confirmar contra `pg_trgm` porque `comparador_test` no está disponible.
+   Con una implementación propia de trigramas da `similarity('arroz extra', 'arroz superior')` = 0.2857,
+   que coincide con el ≈ 0.29 del contrato. `[E5]` exige 0.24 < valor < 0.34 contra la base real; si no se
+   cumple, se escribe la pregunta y no se ajusta. Lo mismo vale para el par de U1 (0.50, calculado a mano).
 
 ## Supuestos tomados del contrato (para revisar si algo falla)
 

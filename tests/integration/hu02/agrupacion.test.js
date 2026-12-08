@@ -139,7 +139,7 @@ describe('[HU-02] agrupación', () => {
       });
     });
 
-    test('[G6] nombre_display es el nombre_original de la publicación que creó el grupo (la primera que se guarda)', async () => {
+    test('[G6, decisión 27] nombre_display es el nombre_original de alguna publicación del grupo (el orden de los comercios no está fijado)', async () => {
       const { a, b } = await agruparPar(
         ctx,
         { nombre: 'Coca Cola 1.5L', marca: COCA },
@@ -147,6 +147,7 @@ describe('[HU-02] agrupación', () => {
       );
 
       esperarMismoGrupo(a, b);
+      expect(b.nombre_display).toBe(a.nombre_display);
       expect([a.nombre_original, b.nombre_original]).toContain(a.nombre_display);
     });
 
