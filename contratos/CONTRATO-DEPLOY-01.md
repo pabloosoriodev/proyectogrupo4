@@ -2,12 +2,12 @@
 
 **Tipo:** Feature
 **Versión:** v3
-**Estado:** Pendiente de aprobación (v3, entorno `dev` en AWS; la v2 se aprobó el 2026-11-26). Se construye en **dos entregas** (ver "Entregas").
+**Estado:** Aprobado (v3, 2026-12-08, humano; la v2 se aprobó el 2026-11-26). Se construye en **dos entregas** (ver "Entregas").
 **Origen:** [`DEPLOY-PLAN.md`](../DEPLOY-PLAN.md) (aprobado por el humano el 2026-11-26, con los
 valores de SEC-02 decididos por el LEAD; enmendado el 2026-12-08 por [`docs/cambios/CAMBIO-02-entorno-dev-aws.md`](../docs/cambios/CAMBIO-02-entorno-dev-aws.md)) y [`SECURITY-REPORT.md`](../SECURITY-REPORT.md) SEC-01 y
 SEC-02, que bloquean el primer despliegue.
 
-**Alcance:** todo lo que hace falta para poder desplegar, **sin desplegar**, para los entornos `dev` (`us-east-2`) y `prod` (`us-east-1`). Nada de esta unidad toca AWS: las pruebas usan `sam` y `aws` falsos, y cada acción real se autoriza aparte según `DEPLOY-PLAN.md`.
+**Alcance:** deja listo el código del despliegue; **no lo ejecuta contra AWS**, para los entornos `dev` (`us-east-2`) y `prod` (`us-east-1`). Nada de esta unidad toca AWS: las pruebas usan `sam` y `aws` falsos, y cada acción real se autoriza aparte según `DEPLOY-PLAN.md`.
 
 ---
 
@@ -16,7 +16,7 @@ SEC-02, que bloquean el primer despliegue.
 | Entrega | Secciones | Qué cierra |
 |---|---|---|
 | **1 — Seguridad y base** | **A, B, C, E, F** | SEC-01 y SEC-02 en el código y la plantilla actuales; `samconfig.toml` con los parámetros que existen hoy; Node 22 obligatorio |
-| **2 — Infraestructura y scripts** | **D, G, H** | RDS, S3 y CloudFront en la plantilla (incluido D4, que reemplaza `DbHost`/`DbPort` por `!GetAtt`); `samconfig.toml` ampliado con los parámetros nuevos; `deploy:prod` y `deploy:web` |
+| **2 — Infraestructura y scripts** | **D, G, H** | RDS, S3 y CloudFront en la plantilla (incluido D4, que reemplaza `DbHost`/`DbPort` por `!GetAtt`); `samconfig.toml` ampliado con los parámetros nuevos (`dev` y `prod`); `deploy:dev`, `deploy:prod` y `deploy:web` |
 
 - Cada entrega tiene su propio veredicto. La entrega 2 empieza cuando la 1 está en verde.
 - Los nombres de la sección "Nombres que no se negocian" valen para las dos entregas.
@@ -45,7 +45,7 @@ Sin AWS, esta unidad se observa por:
    (con las etiquetas de CloudFormation) y con `sam validate --lint`.
 2. **`infra/samconfig.toml`**: valores de despliegue sin secretos.
 3. **La base local**: qué puede hacer cada usuario en `comparador_dev` y `comparador_test`.
-4. **Los comandos** `npm run deploy:prod` y `npm run deploy:web`: códigos de salida, mensajes y qué
+4. **Los comandos** `npm run deploy:dev`, `npm run deploy:prod` y `npm run deploy:web`: códigos de salida, mensajes y qué
    comandos externos (`git`, `sam`, `aws`) invocan y en qué orden. En las pruebas, `sam` y `aws`
    son **falsos** en el `PATH`; nunca se llama a AWS real.
 5. **`.nvmrc`, `.npmrc` y `package.json`**: la versión de Node y su obligatoriedad.
@@ -215,9 +215,9 @@ Cada bloqueo termina con **código 1** y una línea en la salida de error que em
 | 14 | Dos entornos en AWS en la misma cuenta, stacks separados: `dev` (`us-east-2`) y `prod` (`us-east-1`) | CAMBIO-02, decisiones 1 y 2 | Aprobada (humano, 2026-12-08) |
 | 15 | El RDS de `dev` es propio y entra en el free tier; el de `prod` se crea al desplegar `prod` | CAMBIO-02, decisión 3 | Aprobada (humano, 2026-12-08) |
 | 16 | `dev` despliega solo API, scraping y RDS, sin S3 ni CloudFront (`HabilitarWeb` = `false`) | CAMBIO-02, decisión 4 | Aprobada (humano, 2026-12-08) |
-| 17 | `DbDeletionProtection` es un parámetro: `true` en `prod`, `false` en `dev` | Para poder recrear el stack de `dev` sin quitar la protección a mano; `DeletionPolicy: Snapshot` se mantiene | Pendiente |
-| 18 | `DbName` es un parámetro; `comparador_test` solo existe en el RDS de `dev` y no lo crea la plantilla | Las pruebas de integración corren contra el RDS de `dev` (CAMBIO-02, decisión 5) | Pendiente |
-| 19 | En `dev` el gate G5 omite `npm run test:integration` | Esas pruebas necesitan el RDS de `dev`, que crea el primer despliegue | Pendiente |
+| 17 | `DbDeletionProtection` es un parámetro: `true` en `prod`, `false` en `dev` | Para poder recrear el stack de `dev` sin quitar la protección a mano; `DeletionPolicy: Snapshot` se mantiene | Aprobada (humano, 2026-12-08) |
+| 18 | `DbName` es un parámetro; `comparador_test` solo existe en el RDS de `dev` y no lo crea la plantilla | Las pruebas de integración corren contra el RDS de `dev` (CAMBIO-02, decisión 5) | Aprobada (humano, 2026-12-08) |
+| 19 | En `dev` el gate G5 omite `npm run test:integration` | Esas pruebas necesitan el RDS de `dev`, que crea el primer despliegue | Aprobada (humano, 2026-12-08) |
 
 ## Fuera del contrato (decide el DEV)
 
@@ -227,11 +227,8 @@ Cada bloqueo termina con **código 1** y una línea en la salida de error que em
 
 ## Preguntas abiertas para el humano
 
-1. **Aprobar las decisiones 17, 18 y 19** (protección de la base por entorno, nombre de la base y
-   omisión de las pruebas de integración en el despliegue de `dev`), o cambiarlas.
-2. **Confirmar la interpretación de la decisión 5 de CAMBIO-02:** las pruebas de integración corren
-   contra `comparador_test` en el RDS de `dev`, y no contra una base local.
-
+Ninguna. El humano aprobó la v3 completa el 2026-12-08, incluidas las decisiones 17, 18 y 19 y que las
+pruebas de integración corran contra `comparador_test` en el RDS de `dev` (decisión 5 de CAMBIO-02).
 Las dudas nuevas del TESTER o del DEV se escalan al humano y generan una nueva versión.
 
 ## Changelog
@@ -240,4 +237,4 @@ Las dudas nuevas del TESTER o del DEV se escalan al humano y generan una nueva v
 |---|---|---|---|---|
 | v1 | 2026-11-26 | Versión inicial | `DEPLOY-PLAN.md` aprobado; SEC-01 y SEC-02 bloquean el primer despliegue | — |
 | v2 | 2026-11-26 | Dos entregas (sección "Entregas"); decisiones 1–13 aprobadas | Respuestas del humano a las preguntas 1–3 de v1 | Humano |
-| v3 | 2026-12-08 | Entorno `dev` en AWS (`us-east-2`) además de `prod`: D10–D13, `samconfig.toml` por entorno, `deploy:dev`, G1/G3/G5/G7 por entorno, H0, nombres y condiciones previas; decisiones 14–19 | CAMBIO-02 | Humano (decisiones 14–16); 17–19 pendientes |
+| v3 | 2026-12-08 | Entorno `dev` en AWS (`us-east-2`) además de `prod`: D10–D13, `samconfig.toml` por entorno, `deploy:dev`, G1/G3/G5/G7 por entorno, H0, nombres y condiciones previas; decisiones 14–19 | CAMBIO-02 | Humano (2026-12-08) |
