@@ -1,24 +1,26 @@
 # CONTRATO — DEPLOY-01 Preparación del despliegue
 
 **Tipo:** Feature
-**Versión:** v3
-**Estado:** Pendiente de aprobación (v3, entorno `dev` en AWS; la v2 se aprobó el 2026-11-26). Se construye en **dos entregas** (ver "Entregas").
+**Versión:** v3.2
+**Estado:** Aprobado (v3, 2026-12-08, humano; la v2 se aprobó el 2026-11-26). Se construye en **tres entregas** (ver "Entregas").
 **Origen:** [`DEPLOY-PLAN.md`](../DEPLOY-PLAN.md) (aprobado por el humano el 2026-11-26, con los
 valores de SEC-02 decididos por el LEAD; enmendado el 2026-12-08 por [`docs/cambios/CAMBIO-02-entorno-dev-aws.md`](../docs/cambios/CAMBIO-02-entorno-dev-aws.md)) y [`SECURITY-REPORT.md`](../SECURITY-REPORT.md) SEC-01 y
 SEC-02, que bloquean el primer despliegue.
 
-**Alcance:** todo lo que hace falta para poder desplegar, **sin desplegar**, para los entornos `dev` (`us-east-2`) y `prod` (`us-east-1`). Nada de esta unidad toca AWS: las pruebas usan `sam` y `aws` falsos, y cada acción real se autoriza aparte según `DEPLOY-PLAN.md`.
+**Alcance:** deja listo el código del despliegue; **no lo ejecuta contra AWS**, para los entornos `dev` (`us-east-2`) y `prod` (`us-east-1`). Nada de esta unidad toca AWS: las pruebas usan `sam` y `aws` falsos, y cada acción real se autoriza aparte según `DEPLOY-PLAN.md`.
 
 ---
 
-## Entregas (v2, decisión 12)
+## Entregas (v2, decisión 12; entrega 3 en v3.2)
 
 | Entrega | Secciones | Qué cierra |
 |---|---|---|
 | **1 — Seguridad y base** | **A, B, C, E, F** | SEC-01 y SEC-02 en el código y la plantilla actuales; `samconfig.toml` con los parámetros que existen hoy; Node 22 obligatorio |
-| **2 — Infraestructura y scripts** | **D, G, H** | RDS, S3 y CloudFront en la plantilla (incluido D4, que reemplaza `DbHost`/`DbPort` por `!GetAtt`); `samconfig.toml` ampliado con los parámetros nuevos; `deploy:prod` y `deploy:web` |
+| **2 — Infraestructura y scripts** | **D, G, H** | RDS, S3 y CloudFront en la plantilla (incluido D4, que reemplaza `DbHost`/`DbPort` por `!GetAtt`); `samconfig.toml` ampliado con los parámetros nuevos (`dev` y `prod`); `deploy:dev`, `deploy:prod` y `deploy:web` |
 
-- Cada entrega tiene su propio veredicto. La entrega 2 empieza cuando la 1 está en verde.
+| **3 — Conexión TLS a RDS** (v3.2) | **I** | Verificación del certificado de RDS con su bundle de CA, para Lambdas y migraciones |
+
+- Cada entrega tiene su propio veredicto. La entrega 2 empieza cuando la 1 está en verde; la 3, cuando la 2 lo está.
 - Los nombres de la sección "Nombres que no se negocian" valen para las dos entregas.
 
 ## Paquete de contexto
@@ -45,7 +47,7 @@ Sin AWS, esta unidad se observa por:
    (con las etiquetas de CloudFormation) y con `sam validate --lint`.
 2. **`infra/samconfig.toml`**: valores de despliegue sin secretos.
 3. **La base local**: qué puede hacer cada usuario en `comparador_dev` y `comparador_test`.
-4. **Los comandos** `npm run deploy:prod` y `npm run deploy:web`: códigos de salida, mensajes y qué
+4. **Los comandos** `npm run deploy:dev`, `npm run deploy:prod` y `npm run deploy:web`: códigos de salida, mensajes y qué
    comandos externos (`git`, `sam`, `aws`) invocan y en qué orden. En las pruebas, `sam` y `aws`
    son **falsos** en el `PATH`; nunca se llama a AWS real.
 5. **`.nvmrc`, `.npmrc` y `package.json`**: la versión de Node y su obligatoriedad.
@@ -69,7 +71,7 @@ archivo):
 | A2 Scraper escribe precios | Conectado como `comparador_scraper`: `SELECT`, `INSERT` y `UPDATE` en `comercio` y `publicacion`, y `DELETE` en `publicacion` | Los tres primeros funcionan; `DELETE` falla con `42501` (decisión 6 de HU-01: no se borra) | ADR-0003; HU-01 |
 | A3 Nadie más cambia el esquema | Como `comparador_api` o `comparador_scraper`: `CREATE TABLE x (id int)` | Falla con `42501` | ADR-0003 |
 | A4 Cada proceso usa su usuario | `npm run dev:api` y `npm run scrape:local` | La API se conecta con `DB_API_USER`/`DB_API_PASSWORD` y el scraper con `DB_SCRAPER_USER`/`DB_SCRAPER_PASSWORD`. `db:migrate` y `db:check` siguen con `DB_USER`/`DB_PASSWORD` | Decisión 3 |
-| A5 Todo lo anterior sigue en verde | Las 85 pruebas de integración y las 22 unitarias, adaptadas a A4 | Código 0 | Sprint 0 y HU-01 |
+| A5 Todo lo anterior sigue en verde | **Todas** las pruebas de integración y unitarias existentes (Sprint 0, HU-01 y HU-02), adaptadas a A4; el criterio es "todo en verde", no un número (v3.1, aclaración 3) | Código 0 | Sprint 0 y HU-01 |
 | A6 Idempotente | `setup-local.sql` ejecutado dos veces | Sin errores; solo actualiza contraseñas y permisos | Patrón de la aclaración 18 |
 
 ### B. Secretos fuera de las variables de entorno (SEC-01, ADR-0010)
@@ -78,7 +80,7 @@ archivo):
 |---|---|---|---|
 | B1 Sin contraseñas en la plantilla | Revisión de `infra/template.yaml` | Ninguna función tiene `DB_PASSWORD`, `DB_API_PASSWORD` ni `DB_SCRAPER_PASSWORD` en `Environment`; no existe el parámetro `DbPassword` | SEC-01 |
 | B2 Una credencial por función | Revisión de la plantilla | Cada función que usa la base recibe solo el **nombre** de su parámetro en `DB_CREDENTIALS_PARAMETER`: `/comparador/${Entorno}/db/api` (salud), `/comparador/${Entorno}/db/scraper` (scraper y orquestador) | Decisión 4 |
-| B3 Permiso mínimo | Revisión de la plantilla | Cada función tiene `ssm:GetParameter` **solo** sobre su propio parámetro | SEC-01; ADR-0010 |
+| B3 Permiso mínimo | Revisión de la plantilla | Cada función tiene `ssm:GetParameter` sobre su **propio parámetro de credenciales** y sobre los parámetros de **configuración** que necesita (el orquestador, `/comparador/${Entorno}/comercios`; el scraper, `/comparador/${Entorno}/UMBRAL_SIMILITUD`). **Ninguna** puede leer las credenciales de otra función, ni por comodines (v3.1, aclaración 1) | SEC-01; ADR-0010; HU-01; HU-02 U3 |
 | B4 Formato del secreto | Documentación en `.env.example` | El `SecureString` es un JSON `{ "user": "...", "password": "..." }` | Decisión 4 |
 | B5 Local no cambia | Sin `DB_CREDENTIALS_PARAMETER` | Se usan las variables de A4; nunca se llama a AWS en local | Decisión 4 |
 
@@ -113,7 +115,7 @@ archivo):
 
 | Caso | Entrada | Salida esperada | Origen |
 |---|---|---|---|
-| E1 `samconfig.toml` | `infra/samconfig.toml`, entornos `dev` y `prod` | Dos entornos. `dev`: `stack_name = "comparador-dev"`, `region = "us-east-2"`. `prod`: `stack_name = "comparador-prod"`, `region = "us-east-1"`. En los dos: `confirm_changeset = true`, `capabilities = "CAPABILITY_IAM"`, `resolve_s3 = true` y `parameter_overrides` con todos los parámetros que no son secretos (`Entorno`, `HabilitarWeb` y `DbDeletionProtection` distintos por entorno) | DEPLOY-PLAN; CAMBIO-02 |
+| E1 `samconfig.toml` | `infra/samconfig.toml`, entornos `dev` y `prod` | Dos entornos. `dev`: `stack_name = "comparador-dev"`, `region = "us-east-2"`. `prod`: `stack_name = "comparador-prod"`, `region = "us-east-1"`. En los dos: `confirm_changeset = true`, `capabilities = "CAPABILITY_IAM"`, `resolve_s3 = true` y `parameter_overrides` con todos los parámetros que no son secretos (`Entorno` distinto por entorno). En la entrega 1 `HabilitarWeb` y `DbDeletionProtection` aún no existen en la plantilla; en la entrega 2 pasan a ser obligatorios y distintos por entorno: `false` y `false` en `dev`, `true` y `true` en `prod` (v3.1, aclaración 2) | DEPLOY-PLAN; CAMBIO-02 |
 | E2 Sin secretos | Búsqueda en `infra/samconfig.toml` | Ninguna contraseña, clave ni token | SEC-01; `CLAUDE.md` |
 
 ### F. Versión de Node obligatoria
@@ -152,6 +154,24 @@ Cada bloqueo termina con **código 1** y una línea en la salida de error que em
 | H5 Orden de subida | Respuesta `s` | En este orden: (1) `aws s3 sync web/dist s3://<bucket> --delete --exclude index.html --exclude version.json`; (2) `aws s3 cp web/dist/index.html s3://<bucket>/index.html --cache-control no-cache`; (3) `aws s3 cp web/dist/version.json s3://<bucket>/version.json --cache-control no-cache`; (4) `aws cloudfront create-invalidation --distribution-id <id> --paths /index.html /version.json` | DEPLOY-PLAN (Release) |
 | H6 Fallo a mitad | Un comando de H5 falla | Se detiene, código 1, y no ejecuta los siguientes | DEPLOY-PLAN (Recovery) |
 
+### I. Conexión TLS a RDS con verificación del certificado (v3.2, decisión 20)
+
+ADR-0003 exige SSL, y RDS es público. Con `DB_SSL=true`, la conexión **verifica** el certificado del
+servidor con la CA de Amazon RDS. El certificado de RDS lo firma una CA que Node no trae, así que
+sin el bundle la conexión falla ("self-signed certificate in certificate chain").
+
+| Caso | Situación | Salida esperada | Origen |
+|---|---|---|---|
+| I1 Bundle en el repo | Archivo `infra/certs/rds-global-bundle.pem` | Contiene solo bloques `-----BEGIN CERTIFICATE-----` (ninguna clave privada). El informe del DEV anota la URL oficial de AWS de la que se descargó, la fecha y su SHA-256 | Decisión 20 |
+| I2 Verificación activa | `DB_SSL=true` y sin `DB_SSL_CA_PATH` | La conexión usa el bundle del repo con `rejectUnauthorized: true`. Nunca `false` | Decisión 20; ADR-0003 |
+| I3 CA alternativa | `DB_SSL=true` y `DB_SSL_CA_PATH` = ruta a un archivo PEM | Se usa esa CA en lugar del bundle (sirve para probar contra un servidor TLS propio) | `DECISIÓN PROPUESTA` #21 |
+| I4 Certificado ajeno | Servidor con un certificado firmado por una CA distinta de la configurada | La conexión **falla** con un error de certificado y no se envía ninguna consulta | Decisión 20 |
+| I5 Certificado válido | Servidor con un certificado firmado por la CA configurada (`DB_SSL_CA_PATH`) | La conexión funciona y `SELECT 1` responde | Decisión 20 |
+| I6 Sin SSL en local | `DB_SSL=false` | Conexión sin SSL, como hoy | HU-01; `.env.example` |
+| I7 Todos los clientes | API, orquestador, scraper, `db:migrate` y `db:check` | Usan la misma lógica de conexión (I2–I6) | Decisión 20 |
+| I8 En el artefacto | `npm run build:api` y `npm run build:scraper` | El bundle de CA queda dentro de cada artefacto empaquetado (o embebido en el código empaquetado) | Decisión 20 |
+| I9 Documentado | `.env.example` | Documenta `DB_SSL` y `DB_SSL_CA_PATH` | CLAUDE.md |
+
 ## Nombres que no se negocian
 
 | Tipo | Valor exacto |
@@ -167,6 +187,8 @@ Cada bloqueo termina con **código 1** y una línea en la salida de error que em
 | Comandos | `npm run deploy:dev`, `npm run deploy:prod`, `npm run deploy:web` |
 | Prefijo de bloqueo | `DEPLOY BLOQUEADO: ` |
 | Etiquetas | git `vX.Y.Z`; del stack, `commit` y `version` |
+| TLS a RDS (v3.2) | `infra/certs/rds-global-bundle.pem`; variable `DB_SSL_CA_PATH` (opcional) |
+| Entrega 2 (v3.2) | Parámetro de plantilla `DbMasterUsername` (por defecto `comparador_admin`); `DbEngineVersion` por defecto `16`; sin parámetro `DbSsl` (SSL siempre activo en AWS); `deploy:web` elige el entorno con `npm run deploy:web -- dev` (sin argumento = `prod`) |
 
 ## Rutas de cada rol
 
@@ -215,9 +237,13 @@ Cada bloqueo termina con **código 1** y una línea en la salida de error que em
 | 14 | Dos entornos en AWS en la misma cuenta, stacks separados: `dev` (`us-east-2`) y `prod` (`us-east-1`) | CAMBIO-02, decisiones 1 y 2 | Aprobada (humano, 2026-12-08) |
 | 15 | El RDS de `dev` es propio y entra en el free tier; el de `prod` se crea al desplegar `prod` | CAMBIO-02, decisión 3 | Aprobada (humano, 2026-12-08) |
 | 16 | `dev` despliega solo API, scraping y RDS, sin S3 ni CloudFront (`HabilitarWeb` = `false`) | CAMBIO-02, decisión 4 | Aprobada (humano, 2026-12-08) |
-| 17 | `DbDeletionProtection` es un parámetro: `true` en `prod`, `false` en `dev` | Para poder recrear el stack de `dev` sin quitar la protección a mano; `DeletionPolicy: Snapshot` se mantiene | Pendiente |
-| 18 | `DbName` es un parámetro; `comparador_test` solo existe en el RDS de `dev` y no lo crea la plantilla | Las pruebas de integración corren contra el RDS de `dev` (CAMBIO-02, decisión 5) | Pendiente |
-| 19 | En `dev` el gate G5 omite `npm run test:integration` | Esas pruebas necesitan el RDS de `dev`, que crea el primer despliegue | Pendiente |
+| 17 | `DbDeletionProtection` es un parámetro: `true` en `prod`, `false` en `dev` | Para poder recrear el stack de `dev` sin quitar la protección a mano; `DeletionPolicy: Snapshot` se mantiene | Aprobada (humano, 2026-12-08) |
+| 18 | `DbName` es un parámetro; `comparador_test` solo existe en el RDS de `dev` y no lo crea la plantilla | Las pruebas de integración corren contra el RDS de `dev` (CAMBIO-02, decisión 5) | Aprobada (humano, 2026-12-08) |
+| 20 | Conexión a RDS con SSL **verificando** el certificado con el bundle de CA de RDS (`rejectUnauthorized: true`), nunca sin verificar | RDS es público (ADR-0003): sin verificar, la conexión no se protege de suplantación | Aprobada (humano, 2026-12-08) |
+| 21 | `DB_SSL_CA_PATH` opcional para usar otra CA (pruebas con un servidor TLS propio) | El TESTER necesita un servidor TLS de prueba para I4 e I5 | Pendiente |
+| 22 | Respuestas del DEV (entrega 2): `deploy:web -- dev`, CORS siempre desde `CorsAllowedOrigin`, `DbMasterUsername`, `DbEngineVersion` = `16`, sin `DbSsl` | Preguntas 1–5 de `DEV-DEPLOY-01-E2.md` | Pendiente |
+| 23 | Aclaraciones del TESTER (entrega 2): D2, en AWS las funciones siguen recibiendo `DB_SSL='true'` (la entrega 3 cambia cómo se verifica el certificado, no el valor); G5, el orden de checks es exacto y no se admiten comandos intermedios de `npm`, `sam` ni `aws` | Preguntas 1 y 2 de `TESTER-DEPLOY-01-E2.md` | Pendiente |
+| 19 | En `dev` el gate G5 omite `npm run test:integration` | Esas pruebas necesitan el RDS de `dev`, que crea el primer despliegue | Aprobada (humano, 2026-12-08) |
 
 ## Fuera del contrato (decide el DEV)
 
@@ -227,11 +253,8 @@ Cada bloqueo termina con **código 1** y una línea en la salida de error que em
 
 ## Preguntas abiertas para el humano
 
-1. **Aprobar las decisiones 17, 18 y 19** (protección de la base por entorno, nombre de la base y
-   omisión de las pruebas de integración en el despliegue de `dev`), o cambiarlas.
-2. **Confirmar la interpretación de la decisión 5 de CAMBIO-02:** las pruebas de integración corren
-   contra `comparador_test` en el RDS de `dev`, y no contra una base local.
-
+Ninguna. El humano aprobó la v3 completa el 2026-12-08, incluidas las decisiones 17, 18 y 19 y que las
+pruebas de integración corran contra `comparador_test` en el RDS de `dev` (decisión 5 de CAMBIO-02).
 Las dudas nuevas del TESTER o del DEV se escalan al humano y generan una nueva versión.
 
 ## Changelog
@@ -240,4 +263,6 @@ Las dudas nuevas del TESTER o del DEV se escalan al humano y generan una nueva v
 |---|---|---|---|---|
 | v1 | 2026-11-26 | Versión inicial | `DEPLOY-PLAN.md` aprobado; SEC-01 y SEC-02 bloquean el primer despliegue | — |
 | v2 | 2026-11-26 | Dos entregas (sección "Entregas"); decisiones 1–13 aprobadas | Respuestas del humano a las preguntas 1–3 de v1 | Humano |
-| v3 | 2026-12-08 | Entorno `dev` en AWS (`us-east-2`) además de `prod`: D10–D13, `samconfig.toml` por entorno, `deploy:dev`, G1/G3/G5/G7 por entorno, H0, nombres y condiciones previas; decisiones 14–19 | CAMBIO-02 | Humano (decisiones 14–16); 17–19 pendientes |
+| v3 | 2026-12-08 | Entorno `dev` en AWS (`us-east-2`) además de `prod`: D10–D13, `samconfig.toml` por entorno, `deploy:dev`, G1/G3/G5/G7 por entorno, H0, nombres y condiciones previas; decisiones 14–19 | CAMBIO-02 | Humano (2026-12-08) |
+| v3.1 | 2026-12-08 | Aclaraciones del TESTER, sin cambio de comportamiento: B3 (credenciales propias más la configuración que cada función necesita), E1 (`HabilitarWeb` y `DbDeletionProtection` obligatorios desde la entrega 2) y A5 ("todo en verde", sin número) | Preguntas 1–3 de `TESTER-DEPLOY-01-E1.md` | Humano (2026-12-08) |
+| v3.2 | 2026-12-08 | Entrega 3 y sección I (TLS a RDS con verificación, `DB_SSL_CA_PATH`); nombres de la entrega 2 (`DbMasterUsername`, `DbEngineVersion`, `deploy:web -- <entorno>`); decisiones 20–22 | Pregunta 7 del DEV (riesgo TLS) y preguntas 1–5 | Humano (decisión 20); 21 y 22 pendientes |

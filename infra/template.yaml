@@ -3,29 +3,37 @@ Transform: AWS::Serverless-2016-10-31
 Description: >
   Comparador de precios (ADR-0009). Lambda de salud y su HTTP API (Sprint 0) y pipeline de
   scraping diario de HU-01: Scheduler -> orquestador -> cola SQS liviana -> scraper -> PostgreSQL,
-  con una DLQ (ADR-0001, ADR-0011). Sin RDS: la base llega por parámetros.
+  con una DLQ (ADR-0001, ADR-0011). DEPLOY-01: RDS PostgreSQL del propio stack (ADR-0002, 0003) y,
+  solo si HabilitarWeb, la web estática en S3 + CloudFront (ADR-0008).
 
 Parameters:
-  DbHost:
-    Type: String
-    Description: Host de PostgreSQL.
-  DbPort:
-    Type: String
-    Description: Puerto de PostgreSQL.
   DbName:
     Type: String
-    Description: Nombre de la base de datos.
-  DbUser:
+    Description: >
+      Nombre de la base de datos (comparador_dev en dev, comparador_prod en prod). La base de las
+      pruebas de integración, comparador_test, no la crea la plantilla.
+  DbInstanceClass:
     Type: String
-    Description: Usuario de la API en PostgreSQL.
-  DbPassword:
+    Default: db.t4g.micro
+    Description: Clase de la instancia RDS (ADR-0002).
+  DbEngineVersion:
     Type: String
-    NoEcho: true
-    Description: Contraseña del usuario de la API (en AWS vendrá de Parameter Store, ADR-0010).
-  DbSsl:
+    Default: '16'
+    Description: Versión de PostgreSQL (16.x); con solo "16" RDS elige la versión menor vigente.
+  DbMasterUsername:
+    Type: String
+    Default: comparador_admin
+    Description: >
+      Usuario administrador de RDS. Su contraseña la genera y guarda RDS en Secrets Manager
+      (ManageMasterUserPassword); no pasa por la plantilla.
+  DbDeletionProtection:
     Type: String
     AllowedValues: ['true', 'false']
-    Description: Si la conexión a PostgreSQL exige SSL (ADR-0003).
+    Description: Protección contra borrado de la base. true en prod; false en dev para poder recrear el stack.
+  HabilitarWeb:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Description: Crea el bucket y la distribución de CloudFront de la web. true en prod; false en dev.
   DbConnectTimeoutMs:
     Type: String
     Description: Tiempo máximo para conectar y ejecutar la consulta de salud, en milisegundos.
@@ -39,9 +47,32 @@ Parameters:
     Type: Number
     Description: Memoria de la Lambda en MB.
 
+  # --- DEPLOY-01 (SEC-02): límites de la API y concurrencia reservada ---
+  ApiThrottlingRateLimit:
+    Type: Number
+    Default: 20
+    Description: Peticiones por segundo sostenidas que admite la HTTP API.
+  ApiThrottlingBurstLimit:
+    Type: Number
+    Default: 40
+    Description: Ráfaga máxima de peticiones de la HTTP API.
+  HealthReservedConcurrency:
+    Type: Number
+    Default: 10
+    Description: Concurrencia reservada de la Lambda de salud (1 conexión por instancia). 0 = sin reserva.
+  ScraperReservedConcurrency:
+    Type: Number
+    Default: 3
+    Description: Concurrencia reservada de la Lambda scraper (un mensaje por comercio). 0 = sin reserva.
+  OrquestadorReservedConcurrency:
+    Type: Number
+    Default: 1
+    Description: Concurrencia reservada de la Lambda orquestadora (una ejecución diaria). 0 = sin reserva.
+
   # --- HU-01: scraping diario ---
   Entorno:
     Type: String
+    AllowedValues: [dev, prod]
     Description: >
       Entorno (p. ej. dev, prod); arma los nombres /comparador/{entorno}/comercios y
       /comparador/{entorno}/UMBRAL_SIMILITUD (ADR-0010; HU-02, valor inicial del umbral: 0.6).
@@ -81,9 +112,143 @@ Parameters:
     Type: Number
     Description: Timeout de la Lambda scraper (recorre todas las búsquedas de un comercio).
 
+Conditions:
+  WebHabilitada: !Equals [!Ref HabilitarWeb, 'true']
+  # Una cuenta nueva puede tener cuota de solo 10 ejecuciones y AWS exige dejar 10 sin reservar:
+  # con 0 la función no lleva ReservedConcurrentExecutions.
+  ReservaConcurrenciaHealth: !Not [!Equals [!Ref HealthReservedConcurrency, 0]]
+  ReservaConcurrenciaScraper: !Not [!Equals [!Ref ScraperReservedConcurrency, 0]]
+  ReservaConcurrenciaOrquestador: !Not [!Equals [!Ref OrquestadorReservedConcurrency, 0]]
+
 Resources:
+  # --- DEPLOY-01 D: base de datos (ADR-0002, ADR-0003) ---
+  # Grupo de seguridad: solo el puerto 5432, abierto a internet (decisión 6): las Lambdas fuera de
+  # una VPC no tienen IP fija. La protección es SSL obligatorio, contraseñas fuertes y usuarios mínimos.
+  # Sin VpcId usa la VPC por defecto de la región (condición previa del contrato).
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: !Sub 'PostgreSQL de comparador-${Entorno}: solo el puerto 5432'
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          CidrIp: 0.0.0.0/0
+
+  # SSL obligatorio en el servidor (D2).
+  DbParameterGroup:
+    Type: AWS::RDS::DBParameterGroup
+    Properties:
+      Description: !Sub 'PostgreSQL 16 de comparador-${Entorno} con SSL obligatorio'
+      Family: postgres16
+      Parameters:
+        rds.force_ssl: '1'
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: !Sub 'comparador-${Entorno}'
+      Engine: postgres
+      EngineVersion: !Ref DbEngineVersion
+      DBInstanceClass: !Ref DbInstanceClass
+      DBName: !Ref DbName
+      AllocatedStorage: '20'
+      MasterUsername: !Ref DbMasterUsername
+      ManageMasterUserPassword: true
+      PubliclyAccessible: true
+      StorageEncrypted: true
+      BackupRetentionPeriod: 7
+      DeletionProtection: !Ref DbDeletionProtection
+      DBParameterGroupName: !Ref DbParameterGroup
+      VPCSecurityGroups:
+        - !GetAtt DbSecurityGroup.GroupId
+
+  # --- DEPLOY-01 D: web estática (ADR-0008); solo si HabilitarWeb ---
+  WebBucket:
+    Type: AWS::S3::Bucket
+    Condition: WebHabilitada
+    Properties:
+      BucketName: !Sub 'comparador-${Entorno}-web-${AWS::AccountId}-${AWS::Region}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  WebOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Condition: WebHabilitada
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub 'comparador-${Entorno}-web'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  WebDistribution:
+    Type: AWS::CloudFront::Distribution
+    Condition: WebHabilitada
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub 'comparador-${Entorno}-web'
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_100
+        HttpVersion: http2
+        Origins:
+          - Id: web-bucket
+            DomainName: !GetAtt WebBucket.RegionalDomainName
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+            OriginAccessControlId: !GetAtt WebOriginAccessControl.Id
+        DefaultCacheBehavior:
+          TargetOriginId: web-bucket
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          Compress: true
+          # Política administrada de AWS "CachingOptimized".
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+        # Aplicación de una sola página: las rutas desconocidas vuelven a index.html (ADR-0008).
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
+
+  # Solo CloudFront (esta distribución) puede leer objetos del bucket.
+  WebBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: WebHabilitada
+    Properties:
+      Bucket: !Ref WebBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${WebBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                'AWS:SourceArn': !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${WebDistribution}'
+
   HttpApi:
     Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingRateLimit: !Ref ApiThrottlingRateLimit
+        ThrottlingBurstLimit: !Ref ApiThrottlingBurstLimit
 
   HealthFunction:
     Type: AWS::Serverless::Function
@@ -95,16 +260,21 @@ Resources:
       Runtime: nodejs22.x
       Timeout: !Ref FunctionTimeoutSeconds
       MemorySize: !Ref FunctionMemorySize
+      ReservedConcurrentExecutions:
+        !If [ReservaConcurrenciaHealth, !Ref HealthReservedConcurrency, !Ref 'AWS::NoValue']
       Environment:
         Variables:
-          DB_HOST: !Ref DbHost
-          DB_PORT: !Ref DbPort
+          DB_HOST: !GetAtt Database.Endpoint.Address
+          DB_PORT: !GetAtt Database.Endpoint.Port
           DB_NAME: !Ref DbName
-          DB_USER: !Ref DbUser
-          DB_PASSWORD: !Ref DbPassword
-          DB_SSL: !Ref DbSsl
+          DB_SSL: 'true'
           DB_CONNECT_TIMEOUT_MS: !Ref DbConnectTimeoutMs
+          # Solo el nombre del SecureString { user, password } del usuario de la API (SEC-01).
+          DB_CREDENTIALS_PARAMETER: !Sub '/comparador/${Entorno}/db/api'
           CORS_ALLOWED_ORIGIN: !Ref CorsAllowedOrigin
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub 'comparador/${Entorno}/db/api'
       Events:
         GetHealth:
           Type: HttpApi
@@ -139,23 +309,30 @@ Resources:
       Runtime: nodejs22.x
       Timeout: !Ref OrquestadorFunctionTimeoutSeconds
       MemorySize: !Ref FunctionMemorySize
+      ReservedConcurrentExecutions:
+        !If [
+          ReservaConcurrenciaOrquestador,
+          !Ref OrquestadorReservedConcurrency,
+          !Ref 'AWS::NoValue',
+        ]
       DeadLetterQueue:
         Type: SQS
         TargetArn: !GetAtt ScrapingDlq.Arn
       Environment:
         Variables:
-          DB_HOST: !Ref DbHost
-          DB_PORT: !Ref DbPort
+          DB_HOST: !GetAtt Database.Endpoint.Address
+          DB_PORT: !GetAtt Database.Endpoint.Port
           DB_NAME: !Ref DbName
-          DB_USER: !Ref DbUser
-          DB_PASSWORD: !Ref DbPassword
-          DB_SSL: !Ref DbSsl
+          DB_SSL: 'true'
           DB_CONNECT_TIMEOUT_MS: !Ref DbConnectTimeoutMs
+          DB_CREDENTIALS_PARAMETER: !Sub '/comparador/${Entorno}/db/scraper'
           COMERCIOS_PARAMETER_NAME: !Sub '/comparador/${Entorno}/comercios'
           SCRAPING_QUEUE_URL: !Ref ScrapingQueue
       Policies:
         - SSMParameterReadPolicy:
             ParameterName: !Sub 'comparador/${Entorno}/comercios'
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub 'comparador/${Entorno}/db/scraper'
         - SQSSendMessagePolicy:
             QueueName: !GetAtt ScrapingQueue.QueueName
 
@@ -167,15 +344,16 @@ Resources:
       Runtime: nodejs22.x
       Timeout: !Ref ScraperFunctionTimeoutSeconds
       MemorySize: !Ref FunctionMemorySize
+      ReservedConcurrentExecutions:
+        !If [ReservaConcurrenciaScraper, !Ref ScraperReservedConcurrency, !Ref 'AWS::NoValue']
       Environment:
         Variables:
-          DB_HOST: !Ref DbHost
-          DB_PORT: !Ref DbPort
+          DB_HOST: !GetAtt Database.Endpoint.Address
+          DB_PORT: !GetAtt Database.Endpoint.Port
           DB_NAME: !Ref DbName
-          DB_USER: !Ref DbUser
-          DB_PASSWORD: !Ref DbPassword
-          DB_SSL: !Ref DbSsl
+          DB_SSL: 'true'
           DB_CONNECT_TIMEOUT_MS: !Ref DbConnectTimeoutMs
+          DB_CREDENTIALS_PARAMETER: !Sub '/comparador/${Entorno}/db/scraper'
           SCRAPING_MAX_INTENTOS: !Ref ScrapingMaxIntentos
           SCRAPING_TIMEOUT_MS: !Ref ScrapingTimeoutMs
           SCRAPING_USER_AGENT: !Ref ScrapingUserAgent
@@ -190,6 +368,9 @@ Resources:
         # que /comparador/{entorno}/comercios, para que su valor no quede escrito aquí.
         - SSMParameterReadPolicy:
             ParameterName: !Sub 'comparador/${Entorno}/UMBRAL_SIMILITUD'
+        # SEC-01: credenciales del usuario del scraper (SecureString { user, password }).
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub 'comparador/${Entorno}/db/scraper'
       Events:
         ScrapingQueueEvent:
           Type: SQS
@@ -239,3 +420,18 @@ Outputs:
   HttpApiUrl:
     Description: URL base de la HTTP API.
     Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  DbEndpoint:
+    Description: Host de PostgreSQL (RDS).
+    Value: !GetAtt Database.Endpoint.Address
+  WebUrl:
+    Condition: WebHabilitada
+    Description: URL de la web (CloudFront).
+    Value: !Sub 'https://${WebDistribution.DomainName}'
+  WebBucketName:
+    Condition: WebHabilitada
+    Description: Bucket de la web.
+    Value: !Ref WebBucket
+  WebDistributionId:
+    Condition: WebHabilitada
+    Description: Id de la distribución de CloudFront.
+    Value: !Ref WebDistribution

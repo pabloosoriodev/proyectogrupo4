@@ -9,12 +9,19 @@ const { orquestar } = require('../orquestar');
 const { crearRepositorio } = require('../repositorio');
 
 // Pool fuera del handler para reutilizar la conexión entre invocaciones (ADR-0002).
-let pool;
+// Usa el usuario del scraper (DEPLOY-01, SEC-01); en AWS sus credenciales salen de Parameter Store.
+let poolPromise;
 function getPool() {
-  if (!pool) {
-    pool = shared.createPool();
+  if (!poolPromise) {
+    poolPromise = shared
+      .resolveDbConfig('scraper')
+      .then((dbConfig) => shared.createPool(dbConfig))
+      .catch((error) => {
+        poolPromise = undefined;
+        throw error;
+      });
   }
-  return pool;
+  return poolPromise;
 }
 
 async function handler(event, context) {
@@ -27,7 +34,7 @@ async function handler(event, context) {
     const mensajes = await orquestar({
       ejecucionId,
       configuracion,
-      repositorio: crearRepositorio(getPool()),
+      repositorio: crearRepositorio(await getPool()),
       enviarMensaje: (mensaje) => enviarMensaje(aws.queueUrl, mensaje),
       log,
     });

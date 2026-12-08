@@ -4,7 +4,8 @@
   "private": true,
   "description": "Comparador de precios entre comercios/supermercados (monorepo, ADR-0012)",
   "engines": {
-    "node": ">=22"
+    "node": "22.x",
+    "npm": "10.x"
   },
   "workspaces": [
     "api",
@@ -25,7 +26,10 @@
     "format": "prettier --write .",
     "build": "npm run build:api && npm run build:scraper && sam build --template-file infra/template.yaml && npm run build --workspace web",
     "build:api": "node infra/scripts/bundle-api.js",
-    "build:scraper": "node infra/scripts/bundle-scraper.js"
+    "build:scraper": "node infra/scripts/bundle-scraper.js",
+    "deploy:dev": "node infra/scripts/deploy.js dev",
+    "deploy:prod": "node infra/scripts/deploy.js prod",
+    "deploy:web": "node infra/scripts/deploy-web.js"
   },
   "devDependencies": {
     "@babel/core": "^7.28.0",

@@ -35,7 +35,8 @@ async function ejecutar({ ejecucionId, logger = shared.logger, fetchImpl }) {
     const scraping = shared.getScrapingConfig();
     const local = shared.getScrapingLocalConfig();
     const agrupacion = shared.getAgrupacionLocalConfig();
-    const dbConfig = shared.getDbConfig();
+    // DEPLOY-01 (A4, B5): el scraper usa su propio usuario; en local nunca se llama a AWS.
+    const dbConfig = shared.getDbConfig('scraper');
     const configuracion = await cargarComerciosDesdeArchivo(local.comerciosConfigPath);
 
     // Una conexión por comercio activo para que sus transacciones no se esperen entre sí.

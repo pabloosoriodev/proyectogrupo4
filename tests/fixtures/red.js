@@ -28,6 +28,11 @@ const CREDENCIALES_FICTICIAS = Object.freeze({
   DB_NAME: 'tester_sin_base',
   DB_USER: 'tester',
   DB_PASSWORD: 'tester',
+  // DEPLOY-01 A4: la API y el scraper usan sus propias credenciales.
+  DB_API_USER: 'tester',
+  DB_API_PASSWORD: 'tester',
+  DB_SCRAPER_USER: 'tester',
+  DB_SCRAPER_PASSWORD: 'tester',
 });
 
 module.exports = { HOST_SIN_RESPUESTA, HOST_LOCAL, puertoCerrado, CREDENCIALES_FICTICIAS };
