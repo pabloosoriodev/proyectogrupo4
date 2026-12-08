@@ -1,8 +1,8 @@
 # CONTRATO — DEPLOY-01 Preparación del despliegue
 
 **Tipo:** Feature
-**Versión:** v3
-**Estado:** Aprobado (2026-11-26, humano; v3 aprobada el mismo día). Se construye en **dos entregas** (ver "Entregas").
+**Versión:** v4
+**Estado:** Aprobado (2026-11-26, humano; v3 aprobada el mismo día; v4 aprobada el 2026-12-08). Se construye en **dos entregas** (ver "Entregas").
 **Origen:** [`DEPLOY-PLAN.md`](../DEPLOY-PLAN.md) (aprobado por el humano el 2026-11-26, con los
 valores de SEC-02 decididos por el LEAD) y [`SECURITY-REPORT.md`](../SECURITY-REPORT.md) SEC-01 y
 SEC-02, que bloquean el primer despliegue.
@@ -112,7 +112,7 @@ archivo):
 
 | Caso | Entrada | Salida esperada | Origen |
 |---|---|---|---|
-| E1 `samconfig.toml` | `infra/samconfig.toml`, entorno `prod` | `stack_name = "comparador-prod"`, `region = "us-east-1"`, `confirm_changeset = true`, `capabilities = "CAPABILITY_IAM"`, `resolve_s3 = true` y `parameter_overrides` con todos los parámetros que no son secretos | DEPLOY-PLAN |
+| E1 `samconfig.toml` | `infra/samconfig.toml`, entorno `prod` | `stack_name = "comparador-prod"`, `region = "us-east-1"`, `confirm_changeset = true`, `capabilities = "CAPABILITY_IAM"`, `resolve_s3 = true` y `parameter_overrides` con todos los parámetros que no son secretos. **Valores (v4):** `DbPort=5432`, `DbName=comparador`, `DbSsl=true`, `DbConnectTimeoutMs=3000`, `FunctionTimeoutSeconds=10`, `FunctionMemorySize=256`, `Entorno=prod`, `ScrapingTimeoutMs=10000`, `ScraperFunctionTimeoutSeconds=900`, `ScrapingQueueVisibilityTimeoutSeconds=5400`, `OrquestadorFunctionTimeoutSeconds=60`; los parámetros con `Default` van explícitos con ese mismo valor. **Fuera de `parameter_overrides`**, con un comentario en el archivo que explica por qué: `DbHost` (sin RDS hasta la entrega 2), `CorsAllowedOrigin` (la URL de CloudFront aún no existe) y `ScrapingUserAgent` (valor de producción pendiente del humano) | DEPLOY-PLAN; decisiones 16 y 17 |
 | E2 Sin secretos | Búsqueda en `infra/samconfig.toml` | Ninguna contraseña, clave ni token | SEC-01; `CLAUDE.md` |
 
 ### F. Versión de Node obligatoria
@@ -204,6 +204,8 @@ Cada bloqueo termina con **código 1** y una línea en la salida de error que em
 | 13 | Tras la entrega 1, el humano vuelve a ejecutar `setup-local.sql` como `postgres` en `comparador_dev` y `comparador_test` | Solo el humano conoce la contraseña de `postgres` | Aprobada (humano, 2026-11-26) |
 | 14 | Los nombres de los secretos de base (`/comparador/prod/db/api` y `/comparador/prod/db/scraper`) se escriben literales en la plantilla | Pregunta 1 del DEV: ¿literal o `!Sub` con `Entorno`? | Aprobada (humano, 2026-11-26) |
 | 15 | `ScalingConfig.MaximumConcurrency` del evento SQS = `ScraperReservedConcurrency`; ese parámetro solo admite `0` o ≥ 2 | Pregunta 2 del DEV: SQS lanza al menos 5 lectores y, con la Lambda saturada, los mensajes podrían ir a la DLQ sin procesarse | Aprobada (humano, 2026-11-26) |
+| 16 | Valores de `parameter_overrides` en E1 los propuestos por el DEV (ver E1); los parámetros con `Default` se escriben explícitos | Pregunta 3 del DEV: ni el contrato ni el DEPLOY-PLAN daban valores | Aprobada (humano, 2026-12-08) |
+| 17 | `DbHost`, `CorsAllowedOrigin` y `ScrapingUserAgent` quedan fuera de `parameter_overrides` con un comentario; `sam deploy` los pide o falla. El User-Agent de producción lo decide el humano más adelante | Hoy no tienen valor posible (RDS y CloudFront llegan en la entrega 2) | Aprobada (humano, 2026-12-08) |
 
 ## Fuera del contrato (decide el DEV)
 
@@ -222,3 +224,4 @@ Ninguna. Las dudas nuevas del TESTER o del DEV se escalan al humano y generan un
 | v1 | 2026-11-26 | Versión inicial | `DEPLOY-PLAN.md` aprobado; SEC-01 y SEC-02 bloquean el primer despliegue | — |
 | v2 | 2026-11-26 | Dos entregas (sección "Entregas"); decisiones 1–13 aprobadas | Respuestas del humano a las preguntas 1–3 de v1 | Humano |
 | v3 | 2026-11-26 | B2: nombres literales; casos C5 y C6 (límite del evento SQS y valores válidos); decisiones 14 y 15 | Preguntas 1 y 2 del DEV durante la entrega 1 | Humano |
+| v4 | 2026-12-08 | E1: valores de `parameter_overrides` y parámetros que quedan fuera; decisiones 16 y 17 | Pregunta 3 del DEV durante la entrega 1 | Humano |
