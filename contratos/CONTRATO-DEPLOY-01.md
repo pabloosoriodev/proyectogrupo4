@@ -1,8 +1,8 @@
 # CONTRATO — DEPLOY-01 Preparación del despliegue
 
 **Tipo:** Feature
-**Versión:** v4
-**Estado:** Aprobado (2026-11-26, humano; v3 aprobada el mismo día; v4 aprobada el 2026-12-08). Se construye en **dos entregas** (ver "Entregas").
+**Versión:** v5
+**Estado:** Aprobado (2026-11-26, humano; v3 aprobada el mismo día; v4 y v5 aprobadas el 2026-12-08). Se construye en **dos entregas** (ver "Entregas").
 **Origen:** [`DEPLOY-PLAN.md`](../DEPLOY-PLAN.md) (aprobado por el humano el 2026-11-26, con los
 valores de SEC-02 decididos por el LEAD) y [`SECURITY-REPORT.md`](../SECURITY-REPORT.md) SEC-01 y
 SEC-02, que bloquean el primer despliegue.
@@ -121,7 +121,6 @@ archivo):
 |---|---|---|---|
 | F1 `.nvmrc` | Archivo en la raíz | Contenido `22.23.4` | DEPLOY-PLAN (Build) |
 | F2 `engines` | `package.json` | `"engines": { "node": "22.x", "npm": "10.x" }` | DEPLOY-PLAN (Build) |
-| F3 Obligatoria | `npm ci` con Node 26 / npm 12 | Falla (código ≠ 0, `EBADENGINE`), por `engine-strict=true` en `.npmrc` | Decisión 8; lección del Sprint 0 (criterio 10) |
 
 ### G. `npm run deploy:prod` (gates y despliegue del stack)
 
@@ -206,6 +205,7 @@ Cada bloqueo termina con **código 1** y una línea en la salida de error que em
 | 15 | `ScalingConfig.MaximumConcurrency` del evento SQS = `ScraperReservedConcurrency`; ese parámetro solo admite `0` o ≥ 2 | Pregunta 2 del DEV: SQS lanza al menos 5 lectores y, con la Lambda saturada, los mensajes podrían ir a la DLQ sin procesarse | Aprobada (humano, 2026-11-26) |
 | 16 | Valores de `parameter_overrides` en E1 los propuestos por el DEV (ver E1); los parámetros con `Default` se escriben explícitos | Pregunta 3 del DEV: ni el contrato ni el DEPLOY-PLAN daban valores | Aprobada (humano, 2026-12-08) |
 | 17 | `DbHost`, `CorsAllowedOrigin` y `ScrapingUserAgent` quedan fuera de `parameter_overrides` con un comentario; `sam deploy` los pide o falla. El User-Agent de producción lo decide el humano más adelante | Hoy no tienen valor posible (RDS y CloudFront llegan en la entrega 2) | Aprobada (humano, 2026-12-08) |
+| 18 | Se quita el caso F3 (`npm ci` con Node 26 falla). La decisión 8 se mantiene: `.npmrc` sigue con `engine-strict=true`, sin caso que lo pruebe | El humano no quiere que la verificación ejecute `npm ci` con Node 26 | Aprobada (humano, 2026-12-08) |
 
 ## Fuera del contrato (decide el DEV)
 
@@ -225,3 +225,4 @@ Ninguna. Las dudas nuevas del TESTER o del DEV se escalan al humano y generan un
 | v2 | 2026-11-26 | Dos entregas (sección "Entregas"); decisiones 1–13 aprobadas | Respuestas del humano a las preguntas 1–3 de v1 | Humano |
 | v3 | 2026-11-26 | B2: nombres literales; casos C5 y C6 (límite del evento SQS y valores válidos); decisiones 14 y 15 | Preguntas 1 y 2 del DEV durante la entrega 1 | Humano |
 | v4 | 2026-12-08 | E1: valores de `parameter_overrides` y parámetros que quedan fuera; decisiones 16 y 17 | Pregunta 3 del DEV durante la entrega 1 | Humano |
+| v5 | 2026-12-08 | F: se quita el caso F3; decisión 18 | Pedido del humano durante la verificación de la entrega 1 | Humano |
