@@ -1,8 +1,8 @@
 # CONTRATO — DEPLOY-01 Preparación del despliegue
 
 **Tipo:** Feature
-**Versión:** v3.1
-**Estado:** Aprobado (v3, 2026-12-08, humano; la v2 se aprobó el 2026-11-26). Se construye en **dos entregas** (ver "Entregas").
+**Versión:** v3.2
+**Estado:** Aprobado (v3, 2026-12-08, humano; la v2 se aprobó el 2026-11-26). Se construye en **tres entregas** (ver "Entregas").
 **Origen:** [`DEPLOY-PLAN.md`](../DEPLOY-PLAN.md) (aprobado por el humano el 2026-11-26, con los
 valores de SEC-02 decididos por el LEAD; enmendado el 2026-12-08 por [`docs/cambios/CAMBIO-02-entorno-dev-aws.md`](../docs/cambios/CAMBIO-02-entorno-dev-aws.md)) y [`SECURITY-REPORT.md`](../SECURITY-REPORT.md) SEC-01 y
 SEC-02, que bloquean el primer despliegue.
@@ -11,14 +11,16 @@ SEC-02, que bloquean el primer despliegue.
 
 ---
 
-## Entregas (v2, decisión 12)
+## Entregas (v2, decisión 12; entrega 3 en v3.2)
 
 | Entrega | Secciones | Qué cierra |
 |---|---|---|
 | **1 — Seguridad y base** | **A, B, C, E, F** | SEC-01 y SEC-02 en el código y la plantilla actuales; `samconfig.toml` con los parámetros que existen hoy; Node 22 obligatorio |
 | **2 — Infraestructura y scripts** | **D, G, H** | RDS, S3 y CloudFront en la plantilla (incluido D4, que reemplaza `DbHost`/`DbPort` por `!GetAtt`); `samconfig.toml` ampliado con los parámetros nuevos (`dev` y `prod`); `deploy:dev`, `deploy:prod` y `deploy:web` |
 
-- Cada entrega tiene su propio veredicto. La entrega 2 empieza cuando la 1 está en verde.
+| **3 — Conexión TLS a RDS** (v3.2) | **I** | Verificación del certificado de RDS con su bundle de CA, para Lambdas y migraciones |
+
+- Cada entrega tiene su propio veredicto. La entrega 2 empieza cuando la 1 está en verde; la 3, cuando la 2 lo está.
 - Los nombres de la sección "Nombres que no se negocian" valen para las dos entregas.
 
 ## Paquete de contexto
@@ -152,6 +154,24 @@ Cada bloqueo termina con **código 1** y una línea en la salida de error que em
 | H5 Orden de subida | Respuesta `s` | En este orden: (1) `aws s3 sync web/dist s3://<bucket> --delete --exclude index.html --exclude version.json`; (2) `aws s3 cp web/dist/index.html s3://<bucket>/index.html --cache-control no-cache`; (3) `aws s3 cp web/dist/version.json s3://<bucket>/version.json --cache-control no-cache`; (4) `aws cloudfront create-invalidation --distribution-id <id> --paths /index.html /version.json` | DEPLOY-PLAN (Release) |
 | H6 Fallo a mitad | Un comando de H5 falla | Se detiene, código 1, y no ejecuta los siguientes | DEPLOY-PLAN (Recovery) |
 
+### I. Conexión TLS a RDS con verificación del certificado (v3.2, decisión 20)
+
+ADR-0003 exige SSL, y RDS es público. Con `DB_SSL=true`, la conexión **verifica** el certificado del
+servidor con la CA de Amazon RDS. El certificado de RDS lo firma una CA que Node no trae, así que
+sin el bundle la conexión falla ("self-signed certificate in certificate chain").
+
+| Caso | Situación | Salida esperada | Origen |
+|---|---|---|---|
+| I1 Bundle en el repo | Archivo `infra/certs/rds-global-bundle.pem` | Contiene solo bloques `-----BEGIN CERTIFICATE-----` (ninguna clave privada). El informe del DEV anota la URL oficial de AWS de la que se descargó, la fecha y su SHA-256 | Decisión 20 |
+| I2 Verificación activa | `DB_SSL=true` y sin `DB_SSL_CA_PATH` | La conexión usa el bundle del repo con `rejectUnauthorized: true`. Nunca `false` | Decisión 20; ADR-0003 |
+| I3 CA alternativa | `DB_SSL=true` y `DB_SSL_CA_PATH` = ruta a un archivo PEM | Se usa esa CA en lugar del bundle (sirve para probar contra un servidor TLS propio) | `DECISIÓN PROPUESTA` #21 |
+| I4 Certificado ajeno | Servidor con un certificado firmado por una CA distinta de la configurada | La conexión **falla** con un error de certificado y no se envía ninguna consulta | Decisión 20 |
+| I5 Certificado válido | Servidor con un certificado firmado por la CA configurada (`DB_SSL_CA_PATH`) | La conexión funciona y `SELECT 1` responde | Decisión 20 |
+| I6 Sin SSL en local | `DB_SSL=false` | Conexión sin SSL, como hoy | HU-01; `.env.example` |
+| I7 Todos los clientes | API, orquestador, scraper, `db:migrate` y `db:check` | Usan la misma lógica de conexión (I2–I6) | Decisión 20 |
+| I8 En el artefacto | `npm run build:api` y `npm run build:scraper` | El bundle de CA queda dentro de cada artefacto empaquetado (o embebido en el código empaquetado) | Decisión 20 |
+| I9 Documentado | `.env.example` | Documenta `DB_SSL` y `DB_SSL_CA_PATH` | CLAUDE.md |
+
 ## Nombres que no se negocian
 
 | Tipo | Valor exacto |
@@ -167,6 +187,8 @@ Cada bloqueo termina con **código 1** y una línea en la salida de error que em
 | Comandos | `npm run deploy:dev`, `npm run deploy:prod`, `npm run deploy:web` |
 | Prefijo de bloqueo | `DEPLOY BLOQUEADO: ` |
 | Etiquetas | git `vX.Y.Z`; del stack, `commit` y `version` |
+| TLS a RDS (v3.2) | `infra/certs/rds-global-bundle.pem`; variable `DB_SSL_CA_PATH` (opcional) |
+| Entrega 2 (v3.2) | Parámetro de plantilla `DbMasterUsername` (por defecto `comparador_admin`); `DbEngineVersion` por defecto `16`; sin parámetro `DbSsl` (SSL siempre activo en AWS); `deploy:web` elige el entorno con `npm run deploy:web -- dev` (sin argumento = `prod`) |
 
 ## Rutas de cada rol
 
@@ -217,6 +239,9 @@ Cada bloqueo termina con **código 1** y una línea en la salida de error que em
 | 16 | `dev` despliega solo API, scraping y RDS, sin S3 ni CloudFront (`HabilitarWeb` = `false`) | CAMBIO-02, decisión 4 | Aprobada (humano, 2026-12-08) |
 | 17 | `DbDeletionProtection` es un parámetro: `true` en `prod`, `false` en `dev` | Para poder recrear el stack de `dev` sin quitar la protección a mano; `DeletionPolicy: Snapshot` se mantiene | Aprobada (humano, 2026-12-08) |
 | 18 | `DbName` es un parámetro; `comparador_test` solo existe en el RDS de `dev` y no lo crea la plantilla | Las pruebas de integración corren contra el RDS de `dev` (CAMBIO-02, decisión 5) | Aprobada (humano, 2026-12-08) |
+| 20 | Conexión a RDS con SSL **verificando** el certificado con el bundle de CA de RDS (`rejectUnauthorized: true`), nunca sin verificar | RDS es público (ADR-0003): sin verificar, la conexión no se protege de suplantación | Aprobada (humano, 2026-12-08) |
+| 21 | `DB_SSL_CA_PATH` opcional para usar otra CA (pruebas con un servidor TLS propio) | El TESTER necesita un servidor TLS de prueba para I4 e I5 | Pendiente |
+| 22 | Respuestas del DEV (entrega 2): `deploy:web -- dev`, CORS siempre desde `CorsAllowedOrigin`, `DbMasterUsername`, `DbEngineVersion` = `16`, sin `DbSsl` | Preguntas 1–5 de `DEV-DEPLOY-01-E2.md` | Pendiente |
 | 19 | En `dev` el gate G5 omite `npm run test:integration` | Esas pruebas necesitan el RDS de `dev`, que crea el primer despliegue | Aprobada (humano, 2026-12-08) |
 
 ## Fuera del contrato (decide el DEV)
@@ -239,3 +264,4 @@ Las dudas nuevas del TESTER o del DEV se escalan al humano y generan una nueva v
 | v2 | 2026-11-26 | Dos entregas (sección "Entregas"); decisiones 1–13 aprobadas | Respuestas del humano a las preguntas 1–3 de v1 | Humano |
 | v3 | 2026-12-08 | Entorno `dev` en AWS (`us-east-2`) además de `prod`: D10–D13, `samconfig.toml` por entorno, `deploy:dev`, G1/G3/G5/G7 por entorno, H0, nombres y condiciones previas; decisiones 14–19 | CAMBIO-02 | Humano (2026-12-08) |
 | v3.1 | 2026-12-08 | Aclaraciones del TESTER, sin cambio de comportamiento: B3 (credenciales propias más la configuración que cada función necesita), E1 (`HabilitarWeb` y `DbDeletionProtection` obligatorios desde la entrega 2) y A5 ("todo en verde", sin número) | Preguntas 1–3 de `TESTER-DEPLOY-01-E1.md` | Humano (2026-12-08) |
+| v3.2 | 2026-12-08 | Entrega 3 y sección I (TLS a RDS con verificación, `DB_SSL_CA_PATH`); nombres de la entrega 2 (`DbMasterUsername`, `DbEngineVersion`, `deploy:web -- <entorno>`); decisiones 20–22 | Pregunta 7 del DEV (riesgo TLS) y preguntas 1–5 | Humano (decisión 20); 21 y 22 pendientes |
