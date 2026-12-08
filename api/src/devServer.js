@@ -2,11 +2,15 @@
 // API Gateway HTTP API (payload 2.0) y llama al mismo handler que corre en Lambda.
 const http = require('node:http');
 const { randomUUID } = require('node:crypto');
-const { getApiConfig, logger } = require('@proyectogrupo4/shared');
+const { getApiConfig, getBusquedaLocalConfig, logger } = require('@proyectogrupo4/shared');
+const categorias = require('./handlers/categorias');
 const health = require('./handlers/health');
+const productos = require('./handlers/productos');
 
 const ROUTES = {
   'GET /v1/health': health.handler,
+  'GET /v1/productos': productos.handler,
+  'GET /v1/categorias': categorias.handler,
 };
 
 function readBody(req) {
@@ -87,6 +91,8 @@ function createDevServer() {
 async function main() {
   try {
     const { port } = getApiConfig();
+    // HU-03, caso H3: sin UMBRAL_BUSQUEDA o RESULTADOS_POR_PAGINA válidos la API no arranca.
+    getBusquedaLocalConfig();
     const server = createDevServer();
     server.on('error', (error) => {
       logger.error('El servidor de desarrollo de la API no pudo arrancar', {

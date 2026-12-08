@@ -121,6 +121,48 @@ function getAgrupacionAwsConfig() {
   return { umbralParameterName: readRequired('UMBRAL_SIMILITUD_PARAMETER_NAME') };
 }
 
+// HU-03: umbral de búsqueda (número entre 0 y 1) y resultados por página (entero mayor que 0).
+// Vacío o ausente cuenta como falta; el mensaje nombra la variable (caso H3).
+function parseUmbralBusqueda(texto, origen = 'la variable de entorno UMBRAL_BUSQUEDA') {
+  const valor = typeof texto === 'string' ? texto.trim() : '';
+  const numero = /^(\d+\.?\d*|\.\d+)$/.test(valor) ? Number(valor) : Number.NaN;
+  if (!(numero >= 0 && numero <= 1)) {
+    throw new ConfigError(`UMBRAL_BUSQUEDA debe ser un número entre 0 y 1 (${origen})`);
+  }
+  return numero;
+}
+
+function parseResultadosPorPagina(texto, origen = 'la variable de entorno RESULTADOS_POR_PAGINA') {
+  const valor = typeof texto === 'string' ? texto.trim() : '';
+  const numero = /^\d+$/.test(valor) ? Number(valor) : Number.NaN;
+  if (!Number.isSafeInteger(numero) || numero <= 0) {
+    throw new ConfigError(`RESULTADOS_POR_PAGINA debe ser un entero mayor que 0 (${origen})`);
+  }
+  return numero;
+}
+
+// HU-03 en local: las dos variables vienen del entorno.
+function getBusquedaLocalConfig() {
+  return {
+    umbralBusqueda: parseUmbralBusqueda(readRequired('UMBRAL_BUSQUEDA')),
+    resultadosPorPagina: parseResultadosPorPagina(readRequired('RESULTADOS_POR_PAGINA')),
+  };
+}
+
+// HU-03 en AWS: nombres de los parámetros de Parameter Store (ADR-0010). Si no están definidos
+// los dos, la API usa las variables locales.
+function getBusquedaAwsConfig() {
+  const umbral = process.env.UMBRAL_BUSQUEDA_PARAMETER_NAME?.trim() ?? '';
+  const porPagina = process.env.RESULTADOS_POR_PAGINA_PARAMETER_NAME?.trim() ?? '';
+  if (umbral === '' && porPagina === '') {
+    return null;
+  }
+  return {
+    umbralParameterName: readRequired('UMBRAL_BUSQUEDA_PARAMETER_NAME'),
+    resultadosPorPaginaParameterName: readRequired('RESULTADOS_POR_PAGINA_PARAMETER_NAME'),
+  };
+}
+
 // HU-01 en AWS: nombre del parámetro de Parameter Store (ADR-0010) y cola del pipeline.
 function getOrquestadorAwsConfig() {
   return {
@@ -150,4 +192,8 @@ module.exports = {
   parseUmbralSimilitud,
   getAgrupacionLocalConfig,
   getAgrupacionAwsConfig,
+  parseUmbralBusqueda,
+  parseResultadosPorPagina,
+  getBusquedaLocalConfig,
+  getBusquedaAwsConfig,
 };

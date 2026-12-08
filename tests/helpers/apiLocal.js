@@ -60,11 +60,27 @@ async function esperarHasta(condicion, timeoutMs, intervaloMs = 250) {
   return condicion();
 }
 
+/** `.env` < `process.env` < `API_PORT` del contrato < `entornoExtra`; se quitan las claves de `quitar`. */
+function entornoDelProceso(destino, entornoExtra, quitar) {
+  const env = {
+    ...leerDotEnv(),
+    ...process.env,
+    API_PORT: String(destino.port),
+    // Desde HU-03 la API exige estas dos variables al arrancar (H3); las pruebas que no son de
+    // búsqueda entregan los valores iniciales del contrato y no dependen del `.env` del usuario.
+    UMBRAL_BUSQUEDA: '0.3',
+    RESULTADOS_POR_PAGINA: '20',
+    ...entornoExtra,
+  };
+  for (const clave of quitar) delete env[clave];
+  return env;
+}
+
 /**
  * @param {Record<string,string>} entornoExtra variables que pisan `.env` y `process.env`.
  * @returns {Promise<{salida: string[], estaVivo: () => boolean, detener: () => Promise<void>}>}
  */
-async function iniciarApi(entornoExtra = {}) {
+async function iniciarApi(entornoExtra = {}, { quitar = [] } = {}) {
   const destino = destinoApi();
   if (await puertoEscuchando(destino)) {
     throw new Error(
@@ -86,12 +102,7 @@ async function iniciarApi(entornoExtra = {}) {
       cwd: RAIZ_REPO,
       // API_PORT (aclaración 24) se fija al puerto del contrato para que la API escuche donde la
       // prueba la busca, aunque `.env` diga otra cosa.
-      env: {
-        ...leerDotEnv(),
-        ...process.env,
-        API_PORT: String(destino.port),
-        ...entornoExtra,
-      },
+      env: entornoDelProceso(destino, entornoExtra, quitar),
       shell: ES_WINDOWS,
       detached: !ES_WINDOWS,
       stdio: ['ignore', 'pipe', 'pipe'],

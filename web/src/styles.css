@@ -179,3 +179,25 @@ a {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.search-message {
+  margin: 1rem 0;
+  color: var(--color-muted);
+}
+
+.search-message--error {
+  color: #b42318;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.pagination .button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
