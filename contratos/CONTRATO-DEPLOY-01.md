@@ -1,8 +1,8 @@
 # CONTRATO — DEPLOY-01 Preparación del despliegue
 
 **Tipo:** Feature
-**Versión:** v5
-**Estado:** Aprobado (2026-11-26, humano; v3 aprobada el mismo día; v4 y v5 aprobadas el 2026-12-08). Se construye en **dos entregas** (ver "Entregas").
+**Versión:** v6
+**Estado:** Aprobado (2026-11-26, humano; v3 aprobada el mismo día; v4, v5 y v6 aprobadas el 2026-12-08). Se construye en **dos entregas** (ver "Entregas").
 **Origen:** [`DEPLOY-PLAN.md`](../DEPLOY-PLAN.md) (aprobado por el humano el 2026-11-26, con los
 valores de SEC-02 decididos por el LEAD) y [`SECURITY-REPORT.md`](../SECURITY-REPORT.md) SEC-01 y
 SEC-02, que bloquean el primer despliegue.
@@ -79,7 +79,7 @@ archivo):
 |---|---|---|---|
 | B1 Sin contraseñas en la plantilla | Revisión de `infra/template.yaml` | Ninguna función tiene `DB_PASSWORD`, `DB_API_PASSWORD` ni `DB_SCRAPER_PASSWORD` en `Environment`; no existe el parámetro `DbPassword` | SEC-01 |
 | B2 Una credencial por función | Revisión de la plantilla | Cada función que usa la base recibe solo el **nombre** de su parámetro en `DB_CREDENTIALS_PARAMETER`: `/comparador/prod/db/api` (salud), `/comparador/prod/db/scraper` (scraper y orquestador). **Escrito literal en la plantilla, sin `!Sub` ni `Entorno`** (v3) | Decisiones 4 y 14 |
-| B3 Permiso mínimo | Revisión de la plantilla | Cada función tiene `ssm:GetParameter` **solo** sobre su propio parámetro | SEC-01; ADR-0010 |
+| B3 Permiso mínimo | Revisión de la plantilla | Cada función tiene `ssm:GetParameter` **solo** sobre los parámetros que lee: salud, solo `/comparador/prod/db/api`; scraper, solo `/comparador/prod/db/scraper`; orquestador, `/comparador/prod/db/scraper` y el de comercios (`/comparador/${Entorno}/comercios`, armado con `!Sub` como en HU-01). Ninguna otra función tiene permiso sobre comercios (v6) | SEC-01; ADR-0010; decisión 19 |
 | B4 Formato del secreto | Documentación en `.env.example` | El `SecureString` es un JSON `{ "user": "...", "password": "..." }` | Decisión 4 |
 | B5 Local no cambia | Sin `DB_CREDENTIALS_PARAMETER` | Se usan las variables de A4; nunca se llama a AWS en local | Decisión 4 |
 
@@ -206,6 +206,7 @@ Cada bloqueo termina con **código 1** y una línea en la salida de error que em
 | 16 | Valores de `parameter_overrides` en E1 los propuestos por el DEV (ver E1); los parámetros con `Default` se escriben explícitos | Pregunta 3 del DEV: ni el contrato ni el DEPLOY-PLAN daban valores | Aprobada (humano, 2026-12-08) |
 | 17 | `DbHost`, `CorsAllowedOrigin` y `ScrapingUserAgent` quedan fuera de `parameter_overrides` con un comentario; `sam deploy` los pide o falla. El User-Agent de producción lo decide el humano más adelante | Hoy no tienen valor posible (RDS y CloudFront llegan en la entrega 2) | Aprobada (humano, 2026-12-08) |
 | 18 | Se quita el caso F3 (`npm ci` con Node 26 falla). La decisión 8 se mantiene: `.npmrc` sigue con `engine-strict=true`, sin caso que lo pruebe | El humano no quiere que la verificación ejecute `npm ci` con Node 26 | Aprobada (humano, 2026-12-08) |
+| 19 | B3: el orquestador puede leer también el parámetro de comercios, y ninguna otra función. Su nombre sigue armado con `!Sub` y `Entorno`, como en HU-01. La decisión 14 (nombres literales) vale solo para los secretos de base de B2 | Pregunta del TESTER: B3 decía "su propio parámetro" y el orquestador ya leía comercios desde HU-01 | Aprobada (humano, 2026-12-08) |
 
 ## Fuera del contrato (decide el DEV)
 
@@ -226,3 +227,4 @@ Ninguna. Las dudas nuevas del TESTER o del DEV se escalan al humano y generan un
 | v3 | 2026-11-26 | B2: nombres literales; casos C5 y C6 (límite del evento SQS y valores válidos); decisiones 14 y 15 | Preguntas 1 y 2 del DEV durante la entrega 1 | Humano |
 | v4 | 2026-12-08 | E1: valores de `parameter_overrides` y parámetros que quedan fuera; decisiones 16 y 17 | Pregunta 3 del DEV durante la entrega 1 | Humano |
 | v5 | 2026-12-08 | F: se quita el caso F3; decisión 18 | Pedido del humano durante la verificación de la entrega 1 | Humano |
+| v6 | 2026-12-08 | B3: permiso por función, comercios solo para el orquestador; decisión 19 | Pregunta del TESTER durante la entrega 1 | Humano |
