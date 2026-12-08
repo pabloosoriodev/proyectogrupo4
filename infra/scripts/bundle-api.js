@@ -29,7 +29,7 @@ async function main() {
       target: 'node22',
       format: 'cjs',
       // Módulo nativo opcional de pg que no se usa.
-      external: ['pg-native'],
+      external: ['pg-native', '@aws-sdk/*'],
       logLevel: 'warning',
     });
     await fs.writeFile(
