@@ -12,8 +12,9 @@ A, B, C, E y F
 **🟢 Cumple (vuelta 1).** Los 20 casos de la entrega 1 en el contrato v6 están en verde. F3 se
 quitó en la v5. No hubo devoluciones.
 
-Queda **NO VERIFICADO**, para decisión del humano: A6 (idempotencia de `setup-local.sql`),
-A1–A3 en `comparador_dev` y todo lo que depende de AWS desplegado (ver abajo).
+Queda **NO VERIFICADO** solo lo que depende de AWS desplegado. El humano lo **aceptó** el
+2026-12-08. A6 y A1–A3 en `comparador_dev` los verificó el LEAD después con la contraseña de
+`postgres` que dio el humano (ver "Verificación de A6 y de `comparador_dev`").
 
 Durante el ciclo, el contrato pasó de v4 a v6. La v5 quitó F3 a pedido del humano. La v6 aclaró B3
 a raíz de una pregunta del TESTER (decisión 19). Ambas versiones las aprobó el humano y se
@@ -61,7 +62,7 @@ del otro.
 | A3 Nadie más cambia el esquema | 🟢 | Ídem: `CREATE TABLE` da `42501` con los dos usuarios |
 | A4 Cada proceso usa su usuario | 🟢 | `tests/integration/deploy01/usuarioPorProceso.test.js` con un PostgreSQL falso: `dev:api` → `DB_API_*`, `scrape:local` → `DB_SCRAPER_*`, `db:migrate`/`db:check` → `DB_*` |
 | A5 Lo anterior sigue en verde | 🟢 | 85 pruebas de integración previas, dentro de las 108, y 22 unitarias previas, dentro de las 87; todo en código 0 |
-| A6 Idempotente | **NO VERIFICADO** | Ejecutarlo exige la contraseña de `postgres`, que solo tiene el humano. El DEV dice haberlo ejecutado dos veces con autorización del humano. Por revisión, `db/setup-local.sql:39-49` crea el rol si no existe y si no hace `ALTER ROLE`, pero eso no basta para ponerlo en verde |
+| A6 Idempotente | 🟢 | El LEAD ejecutó `setup-local.sql` dos veces seguidas en `comparador_test` y dos en `comparador_dev`: las cuatro con código 0, sin errores y sin avisos de tablas faltantes (ver "Verificación de A6 y de `comparador_dev`") |
 | B1 Sin contraseñas en la plantilla | 🟢 | `tests/unit/deploy01/plantillaSeguridad.test.js`; no hay `DbPassword` ni `DB_*PASSWORD` en `infra/template.yaml` |
 | B2 Una credencial por función | 🟢 | `infra/template.yaml:144` (`/comparador/prod/db/api`), `:197` y `:229` (`/comparador/prod/db/scraper`), literales; prueba B2 |
 | B3 Permiso mínimo (v6) | 🟢 | Salud `infra/template.yaml:148-151`; orquestador `:204-209` (su secreto + comercios con `!Sub`); scraper `:238-241`; prueba B3 según decisión 19 |
@@ -87,16 +88,38 @@ del otro.
 | Migraciones no bloqueantes | 🟢 | No hay migraciones nuevas. `setup-local.sql` solo crea o modifica roles y permisos (`GRANT`), sin `ALTER TABLE` ni índices |
 | Tests y lint en verde | 🟢 | Tabla "Cómo se verificó" |
 
+## Verificación de A6 y de `comparador_dev`
+
+El 2026-12-08 el humano autorizó al LEAD a ejecutarlo y le dio la contraseña de `postgres`. Se usó
+solo en `PGPASSWORD` durante el comando y no se escribió en ningún archivo. Las contraseñas de
+`comparador_*` salieron del `.env`.
+
+| Base | 1.ª vez | 2.ª vez |
+|---|---|---|
+| `comparador_test` | código 0 | código 0 |
+| `comparador_dev` | código 0 | código 0 |
+
+Permisos después de las dos ejecuciones (`has_table_privilege` y `has_schema_privilege`), iguales en
+las dos bases:
+
+| Usuario | Tabla | SELECT | INSERT | UPDATE | DELETE | CREATE en `public` |
+|---|---|---|---|---|---|---|
+| `comparador_api` | `comercio`, `publicacion` | sí | no | no | no | no |
+| `comparador_scraper` | `comercio`, `publicacion` | sí | sí | sí | no | no |
+
+Esto coincide con A1–A3. En `comparador_test`, además, las pruebas del TESTER ejecutaron las
+sentencias y obtuvieron `42501`. En `comparador_dev` se comprobaron los permisos sin ejecutar
+sentencias, para no tocar datos.
+
 ## Devoluciones
 
 Ninguna.
 
 ## NO VERIFICADO (decisión del humano)
 
-1. **A6:** `setup-local.sql` ejecutado dos veces sin errores. Lo puede confirmar el humano, que lo ejecutó.
-2. **A1–A3 en `comparador_dev`:** solo se probaron en `comparador_test`. El script es el mismo para
-   las dos bases.
-3. **AWS desplegado:** lectura real del `SecureString` desde la Lambda; permisos IAM efectivos; que
+**Aceptado por el humano el 2026-12-08.**
+
+1. **AWS desplegado:** lectura real del `SecureString` desde la Lambda; permisos IAM efectivos; que
    CloudFormation rechace `ScraperReservedConcurrency=1` al desplegar (C6); throttling y concurrencia
    aplicados. No hay cuenta todavía: es parte del despliegue autorizado aparte.
 
