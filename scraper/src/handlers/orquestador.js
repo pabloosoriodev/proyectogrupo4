@@ -8,14 +8,9 @@ const { enviarMensaje } = require('../aws/sqs');
 const { orquestar } = require('../orquestar');
 const { crearRepositorio } = require('../repositorio');
 
-// Pool fuera del handler para reutilizar la conexión entre invocaciones (ADR-0002).
-let pool;
-function getPool() {
-  if (!pool) {
-    pool = shared.createPool();
-  }
-  return pool;
-}
+// Pool fuera del handler para reutilizar la conexión entre invocaciones (ADR-0002), con el usuario
+// del scraper (DEPLOY-01, caso A4; en AWS, su SecureString).
+const getPool = shared.createPoolOnDemand(() => shared.loadScraperDbConfig());
 
 async function handler(event, context) {
   const ejecucionId = context?.awsRequestId ?? randomUUID();
@@ -27,7 +22,7 @@ async function handler(event, context) {
     const mensajes = await orquestar({
       ejecucionId,
       configuracion,
-      repositorio: crearRepositorio(getPool()),
+      repositorio: crearRepositorio(await getPool()),
       enviarMensaje: (mensaje) => enviarMensaje(aws.queueUrl, mensaje),
       log,
     });

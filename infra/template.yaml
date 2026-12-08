@@ -15,13 +15,6 @@ Parameters:
   DbName:
     Type: String
     Description: Nombre de la base de datos.
-  DbUser:
-    Type: String
-    Description: Usuario de la API en PostgreSQL.
-  DbPassword:
-    Type: String
-    NoEcho: true
-    Description: Contraseña del usuario de la API (en AWS vendrá de Parameter Store, ADR-0010).
   DbSsl:
     Type: String
     AllowedValues: ['true', 'false']
@@ -38,6 +31,38 @@ Parameters:
   FunctionMemorySize:
     Type: Number
     Description: Memoria de la Lambda en MB.
+
+  # --- DEPLOY-01, SEC-02: límites de la API y concurrencia reservada ---
+  ApiThrottlingRateLimit:
+    Type: Number
+    Default: 20
+    MinValue: 1
+    Description: Peticiones por segundo sostenidas que admite la HTTP API (caso C1).
+  ApiThrottlingBurstLimit:
+    Type: Number
+    Default: 40
+    MinValue: 1
+    Description: Ráfaga máxima de peticiones que admite la HTTP API (caso C1).
+  HealthReservedConcurrency:
+    Type: Number
+    Default: 10
+    MinValue: 0
+    Description: Concurrencia reservada de la Lambda de salud; 0 = sin reserva (casos C2 y C3).
+  ScraperReservedConcurrency:
+    # String para poder exigir 0 o un entero >= 2, el mínimo de AWS para MaximumConcurrency del
+    # evento SQS (caso C6, decisión 15).
+    Type: String
+    Default: '3'
+    AllowedPattern: '^(0|[2-9]|[1-9][0-9]+)$'
+    ConstraintDescription: Debe ser 0 (sin reserva) o un entero mayor o igual que 2.
+    Description: >-
+      Concurrencia reservada de la Lambda scraper y límite del evento SQS; 0 = sin reserva
+      (casos C2, C3, C5 y C6).
+  OrquestadorReservedConcurrency:
+    Type: Number
+    Default: 1
+    MinValue: 0
+    Description: Concurrencia reservada de la Lambda orquestadora; 0 = sin reserva (casos C2 y C3).
 
   # --- HU-01: scraping diario ---
   Entorno:
@@ -79,9 +104,21 @@ Parameters:
     Type: Number
     Description: Timeout de la Lambda scraper (recorre todas las búsquedas de un comercio).
 
+# Una concurrencia reservada de 0 significa "sin reserva": la propiedad se omite (caso C3), porque
+# las cuentas nuevas con cuota de 10 no pueden reservar concurrencia.
+Conditions:
+  ReservaHealth: !Not [!Equals [!Ref HealthReservedConcurrency, '0']]
+  ReservaScraper: !Not [!Equals [!Ref ScraperReservedConcurrency, '0']]
+  ReservaOrquestador: !Not [!Equals [!Ref OrquestadorReservedConcurrency, '0']]
+
 Resources:
   HttpApi:
     Type: AWS::Serverless::HttpApi
+    Properties:
+      # Throttling para todas las rutas (SEC-02, caso C1).
+      DefaultRouteSettings:
+        ThrottlingRateLimit: !Ref ApiThrottlingRateLimit
+        ThrottlingBurstLimit: !Ref ApiThrottlingBurstLimit
 
   HealthFunction:
     Type: AWS::Serverless::Function
@@ -93,16 +130,25 @@ Resources:
       Runtime: nodejs22.x
       Timeout: !Ref FunctionTimeoutSeconds
       MemorySize: !Ref FunctionMemorySize
+      ReservedConcurrentExecutions:
+        !If [ReservaHealth, !Ref HealthReservedConcurrency, !Ref AWS::NoValue]
       Environment:
         Variables:
           DB_HOST: !Ref DbHost
           DB_PORT: !Ref DbPort
           DB_NAME: !Ref DbName
-          DB_USER: !Ref DbUser
-          DB_PASSWORD: !Ref DbPassword
           DB_SSL: !Ref DbSsl
           DB_CONNECT_TIMEOUT_MS: !Ref DbConnectTimeoutMs
+          # Solo el nombre del SecureString { user, password } del usuario de solo lectura; la
+          # Lambda lo lee al arrancar (SEC-01, ADR-0010; casos B1 y B2).
+          DB_CREDENTIALS_PARAMETER: /comparador/prod/db/api
           CORS_ALLOWED_ORIGIN: !Ref CorsAllowedOrigin
+      Policies:
+        # ssm:GetParameter solo sobre su propio parámetro (caso B3).
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/comparador/prod/db/api'
       Events:
         GetHealth:
           Type: HttpApi
@@ -137,6 +183,8 @@ Resources:
       Runtime: nodejs22.x
       Timeout: !Ref OrquestadorFunctionTimeoutSeconds
       MemorySize: !Ref FunctionMemorySize
+      ReservedConcurrentExecutions:
+        !If [ReservaOrquestador, !Ref OrquestadorReservedConcurrency, !Ref AWS::NoValue]
       DeadLetterQueue:
         Type: SQS
         TargetArn: !GetAtt ScrapingDlq.Arn
@@ -145,13 +193,18 @@ Resources:
           DB_HOST: !Ref DbHost
           DB_PORT: !Ref DbPort
           DB_NAME: !Ref DbName
-          DB_USER: !Ref DbUser
-          DB_PASSWORD: !Ref DbPassword
+          # Solo el nombre del SecureString del usuario del scraper (casos B1 y B2).
+          DB_CREDENTIALS_PARAMETER: /comparador/prod/db/scraper
           DB_SSL: !Ref DbSsl
           DB_CONNECT_TIMEOUT_MS: !Ref DbConnectTimeoutMs
           COMERCIOS_PARAMETER_NAME: !Sub '/comparador/${Entorno}/comercios'
           SCRAPING_QUEUE_URL: !Ref ScrapingQueue
       Policies:
+        # ssm:GetParameter solo sobre su propio parámetro de credenciales (caso B3).
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/comparador/prod/db/scraper'
         - SSMParameterReadPolicy:
             ParameterName: !Sub 'comparador/${Entorno}/comercios'
         - SQSSendMessagePolicy:
@@ -165,13 +218,15 @@ Resources:
       Runtime: nodejs22.x
       Timeout: !Ref ScraperFunctionTimeoutSeconds
       MemorySize: !Ref FunctionMemorySize
+      ReservedConcurrentExecutions:
+        !If [ReservaScraper, !Ref ScraperReservedConcurrency, !Ref AWS::NoValue]
       Environment:
         Variables:
           DB_HOST: !Ref DbHost
           DB_PORT: !Ref DbPort
           DB_NAME: !Ref DbName
-          DB_USER: !Ref DbUser
-          DB_PASSWORD: !Ref DbPassword
+          # Solo el nombre del SecureString del usuario del scraper (casos B1 y B2).
+          DB_CREDENTIALS_PARAMETER: /comparador/prod/db/scraper
           DB_SSL: !Ref DbSsl
           DB_CONNECT_TIMEOUT_MS: !Ref DbConnectTimeoutMs
           SCRAPING_MAX_INTENTOS: !Ref ScrapingMaxIntentos
@@ -179,6 +234,11 @@ Resources:
           SCRAPING_USER_AGENT: !Ref ScrapingUserAgent
           SCRAPING_DLQ_URL: !Ref ScrapingDlq
       Policies:
+        # ssm:GetParameter solo sobre su propio parámetro de credenciales (caso B3).
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/comparador/prod/db/scraper'
         # El scraper publica él mismo la entrada de la DLQ (caso C3, decisión 15).
         - SQSSendMessagePolicy:
             QueueName: !GetAtt ScrapingDlq.QueueName
@@ -190,6 +250,11 @@ Resources:
             BatchSize: 1
             FunctionResponseTypes:
               - ReportBatchItemFailures
+            # SQS no entrega más mensajes de los que la Lambda puede procesar (caso C5).
+            ScalingConfig: !If
+              - ReservaScraper
+              - MaximumConcurrency: !Ref ScraperReservedConcurrency
+              - !Ref AWS::NoValue
 
   ScrapingSchedulerRole:
     Type: AWS::IAM::Role

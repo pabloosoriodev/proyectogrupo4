@@ -28,8 +28,9 @@ async function main() {
       platform: 'node',
       target: 'node22',
       format: 'cjs',
-      // Módulo nativo opcional de pg que no se usa.
-      external: ['pg-native'],
+      // pg-native: módulo nativo opcional de pg que no se usa. @aws-sdk/*: lo trae el runtime
+      // nodejs22.x y solo se carga en AWS para leer el SecureString (DEPLOY-01, caso B2).
+      external: ['pg-native', '@aws-sdk/*'],
       logLevel: 'warning',
     });
     await fs.writeFile(

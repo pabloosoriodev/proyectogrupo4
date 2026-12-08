@@ -34,7 +34,8 @@ async function ejecutar({ ejecucionId, logger = shared.logger, fetchImpl }) {
     // Toda la configuración se valida antes de pedir cualquier web (caso E2).
     const scraping = shared.getScrapingConfig();
     const local = shared.getScrapingLocalConfig();
-    const dbConfig = shared.getDbConfig();
+    // Usuario del scraper: lee y escribe precios, no borra (DEPLOY-01, casos A2 y A4).
+    const dbConfig = await shared.loadScraperDbConfig();
     const configuracion = await cargarComerciosDesdeArchivo(local.comerciosConfigPath);
 
     // Una conexión por comercio activo para que sus transacciones no se esperen entre sí.

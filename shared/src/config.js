@@ -33,16 +33,56 @@ function readPositiveInteger(name) {
   return value;
 }
 
-function getDbConfig() {
+// Una variable vacía cuenta como ausente (mismo criterio que readRequired).
+function readOptional(name) {
+  const value = process.env[name];
+  if (value === undefined || value.trim() === '') {
+    return null;
+  }
+  return value.trim();
+}
+
+function buildDbConfig(userVariable, passwordVariable) {
   return {
     host: readRequired('DB_HOST'),
     port: readPositiveInteger('DB_PORT'),
     database: readRequired('DB_NAME'),
-    user: readRequired('DB_USER'),
-    password: readRequired('DB_PASSWORD'),
+    user: readRequired(userVariable),
+    password: readRequired(passwordVariable),
     ssl: readBoolean('DB_SSL'),
     connectTimeoutMs: readPositiveInteger('DB_CONNECT_TIMEOUT_MS'),
   };
+}
+
+// Usuario de migraciones y dueño de la base (`db:migrate`, `db:check`; DEPLOY-01, decisión 2).
+function getDbConfig() {
+  return buildDbConfig('DB_USER', 'DB_PASSWORD');
+}
+
+// DEPLOY-01, caso A4: cada componente se conecta con su propio usuario en local.
+function getApiDbConfig() {
+  return buildDbConfig('DB_API_USER', 'DB_API_PASSWORD');
+}
+
+function getScraperDbConfig() {
+  return buildDbConfig('DB_SCRAPER_USER', 'DB_SCRAPER_PASSWORD');
+}
+
+// Datos de conexión sin usuario ni contraseña: en AWS estos llegan del SecureString (decisión 4).
+function getDbConnectionConfig() {
+  return {
+    host: readRequired('DB_HOST'),
+    port: readPositiveInteger('DB_PORT'),
+    database: readRequired('DB_NAME'),
+    ssl: readBoolean('DB_SSL'),
+    connectTimeoutMs: readPositiveInteger('DB_CONNECT_TIMEOUT_MS'),
+  };
+}
+
+// Solo en AWS: nombre del SecureString con `{ "user", "password" }` de la función (decisión 4).
+// Sin él (local) se usan las variables DB_API_* o DB_SCRAPER_* (caso B5).
+function getDbCredentialsParameter() {
+  return readOptional('DB_CREDENTIALS_PARAMETER');
 }
 
 function getCorsConfig() {
@@ -92,6 +132,10 @@ function getScraperAwsConfig() {
 module.exports = {
   ConfigError,
   getDbConfig,
+  getApiDbConfig,
+  getScraperDbConfig,
+  getDbConnectionConfig,
+  getDbCredentialsParameter,
   getCorsConfig,
   getApiConfig,
   getScrapingConfig,

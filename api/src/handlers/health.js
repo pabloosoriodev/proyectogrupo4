@@ -23,7 +23,9 @@ function createHealthHandler({ getPool, getCorsConfig, logger }) {
     const headers = buildHeaders(requestId);
 
     try {
-      await getPool().query(HEALTH_QUERY);
+      // Sin caché: SELECT 1 en cada petición (openapi.yaml; DEPLOY-01, caso C4).
+      const pool = await getPool();
+      await pool.query(HEALTH_QUERY);
       logger.info('Health check: base de datos disponible', { requestId, db: 'ok' });
       return {
         statusCode: 200,
@@ -46,13 +48,8 @@ function createHealthHandler({ getPool, getCorsConfig, logger }) {
 }
 
 // El pool se crea fuera del handler para reutilizar la conexión entre invocaciones (ADR-0002).
-let pool;
-function getPool() {
-  if (!pool) {
-    pool = shared.createPool();
-  }
-  return pool;
-}
+// Usuario de solo lectura de la API (DEPLOY-01, casos A1 y A4; en AWS, su SecureString).
+const getPool = shared.createPoolOnDemand(() => shared.loadApiDbConfig());
 
 module.exports = {
   createHealthHandler,

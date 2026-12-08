@@ -1,0 +1,44 @@
+# Valores de despliegue del stack de producción (DEPLOY-01, sección E; DEPLOY-PLAN).
+# Sin secretos (caso E2): las credenciales de la base viven en Parameter Store como SecureString
+# (/comparador/prod/db/api y /comparador/prod/db/scraper) y la plantilla solo recibe sus nombres.
+#
+# Uso: sam deploy --config-file infra/samconfig.toml --config-env prod
+
+version = 0.1
+
+[prod.deploy.parameters]
+stack_name = "comparador-prod"
+region = "us-east-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+
+# Fuera de parameter_overrides a propósito (decisión 17 del contrato): `sam deploy` los pide o
+# falla hasta que tengan valor.
+#   - DbHost: aún no hay RDS; la entrega 2 lo reemplaza por !GetAtt del DBInstance (caso D4).
+#   - CorsAllowedOrigin: la URL de CloudFront no existe hasta el primer despliegue (entrega 2).
+#   - ScrapingUserAgent: el valor de producción lo decide el humano más adelante.
+# Los parámetros con Default se escriben explícitos con ese mismo valor (decisión 16).
+parameter_overrides = [
+  "DbPort=5432",
+  "DbName=comparador",
+  "DbSsl=true",
+  "DbConnectTimeoutMs=3000",
+  "FunctionTimeoutSeconds=10",
+  "FunctionMemorySize=256",
+  "ApiThrottlingRateLimit=20",
+  "ApiThrottlingBurstLimit=40",
+  "HealthReservedConcurrency=10",
+  "ScraperReservedConcurrency=3",
+  "OrquestadorReservedConcurrency=1",
+  "Entorno=prod",
+  "ScrapingScheduleExpression=\"cron(0 6 * * ? *)\"",
+  "ScrapingScheduleTimezone=America/Lima",
+  "ScrapingMaxIntentos=3",
+  "ScrapingTimeoutMs=10000",
+  "ScrapingQueueMaxReceiveCount=3",
+  "ScrapingQueueVisibilityTimeoutSeconds=5400",
+  "ScrapingDlqRetentionSeconds=1209600",
+  "OrquestadorFunctionTimeoutSeconds=60",
+  "ScraperFunctionTimeoutSeconds=900",
+]

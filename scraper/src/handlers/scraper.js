@@ -8,14 +8,9 @@ const { crearDlqSqs } = require('../aws/sqs');
 const { procesarMensaje } = require('../procesarMensaje');
 const { crearRepositorio } = require('../repositorio');
 
-// Pool fuera del handler para reutilizar la conexión entre invocaciones (ADR-0002).
-let pool;
-function getPool() {
-  if (!pool) {
-    pool = shared.createPool();
-  }
-  return pool;
-}
+// Pool fuera del handler para reutilizar la conexión entre invocaciones (ADR-0002), con el usuario
+// del scraper (DEPLOY-01, caso A4; en AWS, su SecureString).
+const getPool = shared.createPoolOnDemand(() => shared.loadScraperDbConfig());
 
 async function handler(event) {
   const batchItemFailures = [];
@@ -27,7 +22,7 @@ async function handler(event) {
         mensaje: JSON.parse(record.body),
         scraping,
         deps: {
-          repositorio: crearRepositorio(getPool()),
+          repositorio: crearRepositorio(await getPool()),
           dlq: crearDlqSqs(dlqUrl),
           logger: shared.logger,
         },
