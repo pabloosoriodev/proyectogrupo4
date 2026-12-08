@@ -1,7 +1,7 @@
 # Informe DEV — DEPLOY-01, entrega 1 (Seguridad y base)
 
 **Rama:** `chore/deploy-01` · **Encargo:** `encargos/ENCARGO-DEV-DEPLOY-01-E1.md` · **Spec:**
-`contratos/CONTRATO-DEPLOY-01.md` **v5** (secciones A, B, C con C5 y C6, E y F) · Sin push.
+`contratos/CONTRATO-DEPLOY-01.md` **v6** (secciones A, B, C con C5 y C6, E y F) · Sin push.
 **Entorno:** Node **22.23.4** / npm **10.9.9** (de `nvm\installs\v22.23.4` en el PATH de cada comando).
 
 ## Resultado
@@ -19,6 +19,14 @@ Durante la entrega pedí tres aclaraciones al LEAD, que resolvió el humano:
 - **v3:** nombres de los secretos literales (decisión 14), y `MaximumConcurrency` del evento SQS con `ScraperReservedConcurrency` igual a 0 o ≥ 2 (decisión 15);
 - **v4:** valores de `samconfig.toml` (decisiones 16 y 17);
 - **v5:** se quita F3, y `engine-strict` se mantiene (decisión 18).
+
+La **v6** (decisión 19, aclaración de B3) llegó después del commit `6027756`. La plantilla ya la
+cumplía, sin cambios:
+- salud: `ssm:GetParameter` solo sobre `/comparador/prod/db/api`;
+- scraper: solo sobre `/comparador/prod/db/scraper`;
+- orquestador: sobre `/comparador/prod/db/scraper` y el de comercios, que sigue con
+  `!Sub '/comparador/${Entorno}/comercios'` (`SSMParameterReadPolicy` de HU-01);
+- ninguna otra función tiene permiso sobre comercios.
 
 ## Qué cambió
 
