@@ -3,18 +3,18 @@
 **Fecha:** 2026-12-08 · **LEAD** · **Rama:** `feature/hu-02-agrupacion` (base `main` `fabb083`)
 **Spec:** `contratos/CONTRATO-HU-02.md` **v4** (aprobado por el humano el 2026-12-08)
 **Entregas:**
-- TESTER `42d1eb6` — `informes/TESTER-HU-02.md` (pruebas en `bec1476`, ajuste a v4 en `42d1eb6`)
+- TESTER `aa813c1` — `informes/TESTER-HU-02.md` (pruebas en `bec1476`, ajuste a v4 en `42d1eb6`, vuelta 1 en `aa813c1`)
 - DEV `16ab724` — `informes/DEV-HU-02.md` (código en `6749439`)
 
 ## Resultado
 
-**🟢 El código del DEV cumple el contrato. 🟡 Veredicto final en espera de una devolución al TESTER
-(vuelta 1) sobre dos pruebas de HU-01 y sobre el aislamiento de las pruebas.** No hay ningún caso de
-HU-02 en rojo.
+**🟢 Cumple (vuelta 1 resuelta).** Con una base PostgreSQL 16 real, la agrupación se ejecutó de
+punta a punta: **184 de 184 pruebas de integración pasan**, con dos configuraciones distintas del
+`.env` (completo y solo con `DB_*`), más lint, las 22 unitarias y el build. No hay ningún caso en
+rojo. El humano autorizó la migración antes de aplicarla.
 
-Con una base PostgreSQL 16 real, la agrupación se ejecutó de punta a punta: **181 de 184 pruebas de
-integración pasan** (las 99 de HU-02, salvo una, y las de HU-01 y Sprint 0). Los 3 fallos no son del
-código del DEV (ver "Devoluciones"). El humano autorizó la migración antes de aplicarla.
+Queda **NO VERIFICADO** lo que no se pudo comprobar aquí (ver abajo) y la revisión humana de las
+decisiones del DEV que el contrato no fijaba. El PR no se abre hasta que el humano acepte eso.
 
 ## Cómo se verificó
 
@@ -32,9 +32,10 @@ código del DEV (ver "Devoluciones"). El humano autorizó la migración antes de
 | `npm run lint` | código 0 |
 | `npm run test` (unitarias y web) | código 0 — 4 suites, **22/22** |
 | `npm run build:scraper` | código 0 |
-| `npm run test:integration` con `.env` que define `UMBRAL_SIMILITUD` y `SCRAPING_MAX_INTENTOS` | código 1 — **181 pasan, 3 fallan**, 10 suites en verde y 3 con fallo |
-| Las pruebas "sin definir" con un `.env` solo con `DB_*` | **3 pasan, 0 fallan** (U4 "sin definir" y E2 "`SCRAPING_MAX_INTENTOS` sin definir" pasan en un entorno limpio) |
-| `npm run test:integration` con `.env` solo con `DB_*` | falla cerca de 40 pruebas de HU-01 (capturaProductos, configuracionYLogs y otras): `scrape:local` exige ahora `UMBRAL_SIMILITUD` (U4) y las pruebas de HU-01 no la entregan |
+| `npm run test:integration` con `.env` completo (con `UMBRAL_SIMILITUD` y `SCRAPING_MAX_INTENTOS`) | código 0 — 13 suites, **184/184** |
+| `npm run test:integration` con `.env` solo con `DB_*` | código 0 — 13 suites, **184/184** |
+| `npm audit --omit=dev` | 0 vulnerabilidades |
+| (antes de la vuelta 1, commit `bec1476`/`42d1eb6`) | 181 pasaban y 3 fallaban: [B1] de HU-01 con `grupo_id` nulo, y las dos pruebas "sin definir" que dependían del `.env` |
 | `sam validate --lint` | no se pudo ejecutar: `sam` no está instalado aquí |
 
 ## Matriz de trazabilidad (contrato v4 → evidencia)
@@ -46,7 +47,7 @@ código del DEV (ver "Devoluciones"). El humano autorizó la migración antes de
 | V1–V8 variantes; E1–E6 restos vacíos | 🟢 | `agrupacion.test.js`, en verde |
 | U1 el umbral decide | 🟢 | `agrupacion.test.js` / `configuracion.test.js`, en verde |
 | E5 similitud ≈ 0.29 | 🟢 | `SELECT similarity('arroz extra','arroz superior')` = 0.2857 |
-| U4 falta o es inválido `UMBRAL_SIMILITUD` | 🟢 en entorno limpio | `configuracion.test.js`: 6 variantes en verde; "sin definir" en verde con `.env` solo con `DB_*`, rojo si el `.env` ya define la variable (ver devolución 2) |
+| U4 falta o es inválido `UMBRAL_SIMILITUD` | 🟢 | `configuracion.test.js`: las 6 variantes en verde, con cualquiera de los dos `.env` (el `scrape:local` de las pruebas ya no lee el `.env`: `tests/fixtures/sinDotenv.js`) |
 | M1–M6, D1–D3 diccionarios | 🟢 | `configuracion.test.js` y `agrupacion.test.js`, en verde |
 | P1 las dos filas siguen; P2 fuera de HU-02 | 🟢 | `persistenciaYResiliencia.test.js`, en verde |
 | R1–R7 persistencia, resiliencia, log | 🟢 (R1 con fallo en la transacción: NO VERIFICADO por diseño) | `persistenciaYResiliencia.test.js`, en verde. El TESTER declara que no hay forma de provocar un fallo dentro de la transacción desde la interfaz observable |
@@ -59,29 +60,21 @@ código del DEV (ver "Devoluciones"). El humano autorizó la migración antes de
 
 ## Propiedad de rutas
 
-Se revisó `git log fabb083..HEAD --name-only` en el veredicto anterior y no hay commits nuevos del
-DEV ni del TESTER desde entonces: todos llevan prefijo y tocan solo las rutas de su rol. **Sin
-hallazgos.**
+Se revisó `git log fabb083..HEAD --name-only`. El único commit nuevo del ciclo, `aa813c1`
+(`[TESTER]`), toca `tests/fixtures/sinDotenv.js`, `tests/helpers/escenarioHu01.js`,
+`tests/helpers/scrapeLocal.js`, `tests/integration/hu01/capturaProductos.test.js` e
+`informes/TESTER-HU-02.md`: todo dentro de las rutas del TESTER. Los demás commits llevan prefijo y
+tocan solo las rutas de su rol. **Sin hallazgos.**
 
-## Devoluciones (vuelta 1)
+## Devoluciones
 
-**Al TESTER**, con el punto exacto y la spec:
+**Vuelta 1 al TESTER (resuelta en `aa813c1`):**
+1. HU-01 [B1] exigía `grupo_id: null`; ahora exige `grupo_id` no nulo con una fila en `producto_grupo`.
+2. `scrape:local` de las pruebas ya no lee el `.env`, y las pruebas de HU-01 pasan `UMBRAL_SIMILITUD`
+   de forma explícita.
 
-1. **`tests/integration/hu01/capturaProductos.test.js` caso [B1] (línea 79) exige `grupo_id: null`
-   ("decisión 11").** Esa decisión de HU-01 decía que `grupo_id` queda nulo "hasta HU-02", y el
-   contrato HU-02 (casos G, R5 y "Interfaz observable") hace que la agrupación asigne un
-   `grupo_id` no nulo a toda publicación guardada. La prueba exige lo contrario de la spec vigente.
-   Ajustarla: `grupo_id` no nulo y que apunte a una fila de `producto_grupo`.
-2. **Aislamiento de las pruebas del entorno.** Las pruebas de HU-01 que ejecutan `scrape:local` no
-   entregan `UMBRAL_SIMILITUD` y dependen de que el `.env` la defina; y las pruebas "sin definir"
-   (HU-02 U4 y HU-01 E2 `SCRAPING_MAX_INTENTOS`) fallan si el `.env` la define, porque el proceso
-   hijo la vuelve a leer con `dotenv`. No existe un `.env` con el que las dos conjuntos pasen. Las
-   pruebas deben pasar `UMBRAL_SIMILITUD` (y el resto de variables de HU-01) en el entorno de cada
-   proceso hijo y no depender de lo que contenga el `.env` del usuario (por ejemplo, apuntando
-   `dotenv` a un archivo inexistente). Spec: contrato HU-02, U4 ("falta o es inválido") y
-   "Nombres que no se negocian".
-
-No hay devolución al DEV: el código cumple el contrato.
+Verificadas por el LEAD con la suite completa en dos configuraciones de `.env`. No hubo devolución
+al DEV.
 
 ## Observaciones
 
@@ -103,6 +96,5 @@ No hay devolución al DEV: el código cumple el contrato.
 
 ## Para cerrar
 
-Cuando el TESTER entregue las dos correcciones, el LEAD repite `npm run test:integration` en un
-entorno limpio y, con los 184 en verde, abre el PR con la matriz en la descripción. No se hizo push
-ni merge.
+El LEAD abre el PR con la matriz en la descripción **cuando el humano acepte los NO VERIFICADO y
+revise las decisiones del DEV**. No se hizo push ni merge.
