@@ -1,0 +1,27 @@
+version = 0.1
+
+# Valores de despliegue por entorno (DEPLOY-01, E1). Sin secretos: las contraseñas de la base viven
+# en Parameter Store (/comparador/{entorno}/db/api y /comparador/{entorno}/db/scraper, SecureString).
+# Uso: sam deploy --config-file infra/samconfig.toml --config-env dev|prod
+#
+# Entrega 1: solo los parámetros que existen hoy en infra/template.yaml. La entrega 2 (RDS, S3 y
+# CloudFront) añade los nuevos y reemplaza DbHost y DbPort por los datos del stack.
+# - DbHost: aún no hay RDS en el stack; hay que sustituirlo por el host real antes de desplegar.
+# - CorsAllowedOrigin: en el primer despliegue la URL de la web aún no existe; se actualiza en el
+#   segundo despliegue (DEPLOY-PLAN, "Primer despliegue en dos pasos").
+
+[dev.deploy.parameters]
+stack_name = "comparador-dev"
+region = "us-east-2"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+parameter_overrides = "Entorno=dev DbHost=completar-con-el-host-de-rds DbPort=5432 DbName=comparador_dev DbSsl=true DbConnectTimeoutMs=3000 CorsAllowedOrigin=http://localhost:5173 FunctionTimeoutSeconds=10 FunctionMemorySize=256 ApiThrottlingRateLimit=20 ApiThrottlingBurstLimit=40 HealthReservedConcurrency=10 ScraperReservedConcurrency=3 OrquestadorReservedConcurrency=1 ScrapingScheduleExpression=\"cron(0 6 * * ? *)\" ScrapingScheduleTimezone=America/Lima ScrapingMaxIntentos=3 ScrapingTimeoutMs=10000 ScrapingUserAgent=ComparadorPreciosBot/0.1 ScrapingQueueMaxReceiveCount=3 ScrapingQueueVisibilityTimeoutSeconds=1800 ScrapingDlqRetentionSeconds=1209600 OrquestadorFunctionTimeoutSeconds=60 ScraperFunctionTimeoutSeconds=300"
+
+[prod.deploy.parameters]
+stack_name = "comparador-prod"
+region = "us-east-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+parameter_overrides = "Entorno=prod DbHost=completar-con-el-host-de-rds DbPort=5432 DbName=comparador_prod DbSsl=true DbConnectTimeoutMs=3000 CorsAllowedOrigin=http://localhost:5173 FunctionTimeoutSeconds=10 FunctionMemorySize=256 ApiThrottlingRateLimit=20 ApiThrottlingBurstLimit=40 HealthReservedConcurrency=10 ScraperReservedConcurrency=3 OrquestadorReservedConcurrency=1 ScrapingScheduleExpression=\"cron(0 6 * * ? *)\" ScrapingScheduleTimezone=America/Lima ScrapingMaxIntentos=3 ScrapingTimeoutMs=10000 ScrapingUserAgent=ComparadorPreciosBot/0.1 ScrapingQueueMaxReceiveCount=3 ScrapingQueueVisibilityTimeoutSeconds=1800 ScrapingDlqRetentionSeconds=1209600 OrquestadorFunctionTimeoutSeconds=60 ScraperFunctionTimeoutSeconds=300"

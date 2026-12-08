@@ -4,7 +4,8 @@
   "private": true,
   "description": "Comparador de precios entre comercios/supermercados (monorepo, ADR-0012)",
   "engines": {
-    "node": ">=22"
+    "node": "22.x",
+    "npm": "10.x"
   },
   "workspaces": [
     "api",

@@ -15,13 +15,6 @@ Parameters:
   DbName:
     Type: String
     Description: Nombre de la base de datos.
-  DbUser:
-    Type: String
-    Description: Usuario de la API en PostgreSQL.
-  DbPassword:
-    Type: String
-    NoEcho: true
-    Description: Contraseña del usuario de la API (en AWS vendrá de Parameter Store, ADR-0010).
   DbSsl:
     Type: String
     AllowedValues: ['true', 'false']
@@ -38,6 +31,28 @@ Parameters:
   FunctionMemorySize:
     Type: Number
     Description: Memoria de la Lambda en MB.
+
+  # --- DEPLOY-01 (SEC-02): límites de la API y concurrencia reservada ---
+  ApiThrottlingRateLimit:
+    Type: Number
+    Default: 20
+    Description: Peticiones por segundo sostenidas que admite la HTTP API.
+  ApiThrottlingBurstLimit:
+    Type: Number
+    Default: 40
+    Description: Ráfaga máxima de peticiones de la HTTP API.
+  HealthReservedConcurrency:
+    Type: Number
+    Default: 10
+    Description: Concurrencia reservada de la Lambda de salud (1 conexión por instancia). 0 = sin reserva.
+  ScraperReservedConcurrency:
+    Type: Number
+    Default: 3
+    Description: Concurrencia reservada de la Lambda scraper (un mensaje por comercio). 0 = sin reserva.
+  OrquestadorReservedConcurrency:
+    Type: Number
+    Default: 1
+    Description: Concurrencia reservada de la Lambda orquestadora (una ejecución diaria). 0 = sin reserva.
 
   # --- HU-01: scraping diario ---
   Entorno:
@@ -81,9 +96,20 @@ Parameters:
     Type: Number
     Description: Timeout de la Lambda scraper (recorre todas las búsquedas de un comercio).
 
+Conditions:
+  # Una cuenta nueva puede tener cuota de solo 10 ejecuciones y AWS exige dejar 10 sin reservar:
+  # con 0 la función no lleva ReservedConcurrentExecutions.
+  ReservaConcurrenciaHealth: !Not [!Equals [!Ref HealthReservedConcurrency, 0]]
+  ReservaConcurrenciaScraper: !Not [!Equals [!Ref ScraperReservedConcurrency, 0]]
+  ReservaConcurrenciaOrquestador: !Not [!Equals [!Ref OrquestadorReservedConcurrency, 0]]
+
 Resources:
   HttpApi:
     Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingRateLimit: !Ref ApiThrottlingRateLimit
+        ThrottlingBurstLimit: !Ref ApiThrottlingBurstLimit
 
   HealthFunction:
     Type: AWS::Serverless::Function
@@ -95,16 +121,21 @@ Resources:
       Runtime: nodejs22.x
       Timeout: !Ref FunctionTimeoutSeconds
       MemorySize: !Ref FunctionMemorySize
+      ReservedConcurrentExecutions:
+        !If [ReservaConcurrenciaHealth, !Ref HealthReservedConcurrency, !Ref 'AWS::NoValue']
       Environment:
         Variables:
           DB_HOST: !Ref DbHost
           DB_PORT: !Ref DbPort
           DB_NAME: !Ref DbName
-          DB_USER: !Ref DbUser
-          DB_PASSWORD: !Ref DbPassword
           DB_SSL: !Ref DbSsl
           DB_CONNECT_TIMEOUT_MS: !Ref DbConnectTimeoutMs
+          # Solo el nombre del SecureString { user, password } del usuario de la API (SEC-01).
+          DB_CREDENTIALS_PARAMETER: !Sub '/comparador/${Entorno}/db/api'
           CORS_ALLOWED_ORIGIN: !Ref CorsAllowedOrigin
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub 'comparador/${Entorno}/db/api'
       Events:
         GetHealth:
           Type: HttpApi
@@ -139,6 +170,12 @@ Resources:
       Runtime: nodejs22.x
       Timeout: !Ref OrquestadorFunctionTimeoutSeconds
       MemorySize: !Ref FunctionMemorySize
+      ReservedConcurrentExecutions:
+        !If [
+          ReservaConcurrenciaOrquestador,
+          !Ref OrquestadorReservedConcurrency,
+          !Ref 'AWS::NoValue',
+        ]
       DeadLetterQueue:
         Type: SQS
         TargetArn: !GetAtt ScrapingDlq.Arn
@@ -147,15 +184,16 @@ Resources:
           DB_HOST: !Ref DbHost
           DB_PORT: !Ref DbPort
           DB_NAME: !Ref DbName
-          DB_USER: !Ref DbUser
-          DB_PASSWORD: !Ref DbPassword
           DB_SSL: !Ref DbSsl
           DB_CONNECT_TIMEOUT_MS: !Ref DbConnectTimeoutMs
+          DB_CREDENTIALS_PARAMETER: !Sub '/comparador/${Entorno}/db/scraper'
           COMERCIOS_PARAMETER_NAME: !Sub '/comparador/${Entorno}/comercios'
           SCRAPING_QUEUE_URL: !Ref ScrapingQueue
       Policies:
         - SSMParameterReadPolicy:
             ParameterName: !Sub 'comparador/${Entorno}/comercios'
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub 'comparador/${Entorno}/db/scraper'
         - SQSSendMessagePolicy:
             QueueName: !GetAtt ScrapingQueue.QueueName
 
@@ -167,15 +205,16 @@ Resources:
       Runtime: nodejs22.x
       Timeout: !Ref ScraperFunctionTimeoutSeconds
       MemorySize: !Ref FunctionMemorySize
+      ReservedConcurrentExecutions:
+        !If [ReservaConcurrenciaScraper, !Ref ScraperReservedConcurrency, !Ref 'AWS::NoValue']
       Environment:
         Variables:
           DB_HOST: !Ref DbHost
           DB_PORT: !Ref DbPort
           DB_NAME: !Ref DbName
-          DB_USER: !Ref DbUser
-          DB_PASSWORD: !Ref DbPassword
           DB_SSL: !Ref DbSsl
           DB_CONNECT_TIMEOUT_MS: !Ref DbConnectTimeoutMs
+          DB_CREDENTIALS_PARAMETER: !Sub '/comparador/${Entorno}/db/scraper'
           SCRAPING_MAX_INTENTOS: !Ref ScrapingMaxIntentos
           SCRAPING_TIMEOUT_MS: !Ref ScrapingTimeoutMs
           SCRAPING_USER_AGENT: !Ref ScrapingUserAgent
@@ -190,6 +229,9 @@ Resources:
         # que /comparador/{entorno}/comercios, para que su valor no quede escrito aquí.
         - SSMParameterReadPolicy:
             ParameterName: !Sub 'comparador/${Entorno}/UMBRAL_SIMILITUD'
+        # SEC-01: credenciales del usuario del scraper (SecureString { user, password }).
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub 'comparador/${Entorno}/db/scraper'
       Events:
         ScrapingQueueEvent:
           Type: SQS

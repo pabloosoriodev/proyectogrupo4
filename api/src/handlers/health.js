@@ -23,7 +23,8 @@ function createHealthHandler({ getPool, getCorsConfig, logger }) {
     const headers = buildHeaders(requestId);
 
     try {
-      await getPool().query(HEALTH_QUERY);
+      const pool = await getPool();
+      await pool.query(HEALTH_QUERY);
       logger.info('Health check: base de datos disponible', { requestId, db: 'ok' });
       return {
         statusCode: 200,
@@ -46,12 +47,20 @@ function createHealthHandler({ getPool, getCorsConfig, logger }) {
 }
 
 // El pool se crea fuera del handler para reutilizar la conexión entre invocaciones (ADR-0002).
-let pool;
+// Usa el usuario de la API, que solo lee (DEPLOY-01, SEC-01); en AWS sus credenciales salen de
+// Parameter Store al arrancar. Una lectura fallida no se guarda: la siguiente petición reintenta.
+let poolPromise;
 function getPool() {
-  if (!pool) {
-    pool = shared.createPool();
+  if (!poolPromise) {
+    poolPromise = shared
+      .resolveDbConfig('api')
+      .then((dbConfig) => shared.createPool(dbConfig))
+      .catch((error) => {
+        poolPromise = undefined;
+        throw error;
+      });
   }
-  return pool;
+  return poolPromise;
 }
 
 module.exports = {

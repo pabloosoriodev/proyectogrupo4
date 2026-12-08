@@ -33,16 +33,43 @@ function readPositiveInteger(name) {
   return value;
 }
 
-function getDbConfig() {
+// Conexión sin credenciales: la misma para todos los componentes (DEPLOY-01, SEC-01).
+function getDbConnectionConfig() {
   return {
     host: readRequired('DB_HOST'),
     port: readPositiveInteger('DB_PORT'),
     database: readRequired('DB_NAME'),
-    user: readRequired('DB_USER'),
-    password: readRequired('DB_PASSWORD'),
     ssl: readBoolean('DB_SSL'),
     connectTimeoutMs: readPositiveInteger('DB_CONNECT_TIMEOUT_MS'),
   };
+}
+
+// Variables de entorno con el usuario de cada componente (DEPLOY-01, decisión 3): 'app' es el
+// dueño de la base y de las migraciones (db:migrate, db:check); 'api' solo lee; 'scraper' escribe
+// precios.
+const DB_CREDENTIAL_VARIABLES = {
+  app: ['DB_USER', 'DB_PASSWORD'],
+  api: ['DB_API_USER', 'DB_API_PASSWORD'],
+  scraper: ['DB_SCRAPER_USER', 'DB_SCRAPER_PASSWORD'],
+};
+
+function getDbConfig(component = 'app') {
+  const variables = DB_CREDENTIAL_VARIABLES[component];
+  if (!variables) {
+    throw new ConfigError(`Componente de base de datos desconocido: ${component}`);
+  }
+  return {
+    ...getDbConnectionConfig(),
+    user: readRequired(variables[0]),
+    password: readRequired(variables[1]),
+  };
+}
+
+// En AWS la función recibe solo el nombre de su SecureString (ADR-0010; DEPLOY-01, decisión 4).
+// Vacío o ausente cuenta como que no está: en local se usan las variables DB_*_USER/PASSWORD.
+function getDbCredentialsParameterName() {
+  const value = process.env.DB_CREDENTIALS_PARAMETER;
+  return value === undefined || value.trim() === '' ? null : value.trim();
 }
 
 function getCorsConfig() {
@@ -112,6 +139,8 @@ function getScraperAwsConfig() {
 module.exports = {
   ConfigError,
   getDbConfig,
+  getDbConnectionConfig,
+  getDbCredentialsParameterName,
   getCorsConfig,
   getApiConfig,
   getScrapingConfig,

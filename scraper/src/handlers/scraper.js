@@ -10,12 +10,19 @@ const { procesarMensaje } = require('../procesarMensaje');
 const { crearRepositorio } = require('../repositorio');
 
 // Pool fuera del handler para reutilizar la conexión entre invocaciones (ADR-0002).
-let pool;
+// Usa el usuario del scraper (DEPLOY-01, SEC-01); en AWS sus credenciales salen de Parameter Store.
+let poolPromise;
 function getPool() {
-  if (!pool) {
-    pool = shared.createPool();
+  if (!poolPromise) {
+    poolPromise = shared
+      .resolveDbConfig('scraper')
+      .then((dbConfig) => shared.createPool(dbConfig))
+      .catch((error) => {
+        poolPromise = undefined;
+        throw error;
+      });
   }
-  return pool;
+  return poolPromise;
 }
 
 async function handler(event) {
@@ -34,7 +41,7 @@ async function handler(event) {
         mensaje: JSON.parse(record.body),
         scraping,
         deps: {
-          repositorio: crearRepositorio(getPool()),
+          repositorio: crearRepositorio(await getPool()),
           dlq: crearDlqSqs(dlqUrl),
           logger: shared.logger,
           agrupacion: { umbral },
