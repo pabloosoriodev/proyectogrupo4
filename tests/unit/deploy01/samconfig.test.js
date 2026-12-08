@@ -4,8 +4,7 @@
  * Contrato DEPLOY-01 v3, sección E: `infra/samconfig.toml` con los valores de despliegue de `dev` y
  * `prod`, sin secretos. No llama a AWS.
  *
- * `HabilitarWeb` y `DbDeletionProtection` (E1) son parámetros de la entrega 2 (D11 y D12): solo se
- * verifican si ya están en el archivo.
+ * Desde la entrega 2 (v3.1, aclaración 2), `HabilitarWeb` y `DbDeletionProtection` son obligatorios.
  */
 
 const fs = require('fs');
@@ -75,18 +74,18 @@ describe('[DEPLOY-01 E1] samconfig.toml', () => {
       expect(Object.keys(porEntorno('dev')).sort()).toEqual(Object.keys(porEntorno('prod')).sort());
     });
 
-    test('HabilitarWeb y DbDeletionProtection, si ya están, valen false en dev y true en prod (D11, D12)', () => {
-      const dev = porEntorno('dev');
-      const prod = porEntorno('prod');
-      for (const nombre of ['HabilitarWeb', 'DbDeletionProtection']) {
-        if (!(nombre in dev) && !(nombre in prod)) continue;
-        expect({ nombre, dev: dev[nombre], prod: prod[nombre] }).toEqual({
-          nombre,
-          dev: 'false',
-          prod: 'true',
+    test.each([
+      ['dev', 'false'],
+      ['prod', 'true'],
+    ])(
+      '%s: HabilitarWeb y DbDeletionProtection son obligatorios y valen %s (v3.1, aclaración 2)',
+      (entorno, valor) => {
+        expect(porEntorno(entorno)).toMatchObject({
+          HabilitarWeb: valor,
+          DbDeletionProtection: valor,
         });
-      }
-    });
+      },
+    );
   });
 });
 

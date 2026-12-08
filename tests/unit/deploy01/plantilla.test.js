@@ -173,6 +173,18 @@ describe('[DEPLOY-01 B] secretos fuera de las variables de entorno', () => {
   });
 });
 
+describe('[DEPLOY-01 B3, v3.1] cada función lee la configuración que necesita', () => {
+  test.each([
+    ['orquestador', '/comparador/${Entorno}/comercios'],
+    ['scraper', '/comparador/${Entorno}/UMBRAL_SIMILITUD'],
+  ])('%s puede leer %s', (nombre, parametro) => {
+    const funcion = funcionesDelContrato()[nombre];
+    expect(funcion).toBeDefined();
+
+    expect(rutasSsmLegibles(funcion[1])).toContain(parametro);
+  });
+});
+
 describe('[DEPLOY-01 C] límites de la API y concurrencia', () => {
   test('[C1] la HttpApi usa ThrottlingRateLimit y ThrottlingBurstLimit desde los parámetros (por defecto 20 y 40)', () => {
     const configuraciones = [
