@@ -125,6 +125,7 @@ function borrarDatosDe(slugs) {
 }
 
 module.exports = {
+  configuracionBase,
   conBase,
   tablasHu01Faltantes,
   columnasDe,
