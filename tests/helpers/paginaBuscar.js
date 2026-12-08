@@ -24,8 +24,10 @@ const CABECERAS_CORS = {
  * @param {(consulta: Record<string,string>) => ({status?: number, cuerpo?: *, esperar?: Promise<void>})}
  *   [opciones.productos] respuesta de `GET /v1/productos` (por defecto, 200 sin resultados)
  * @param {object[]} [opciones.categorias] cuerpo de `GET /v1/categorias`
+ * @param {(id: string) => ({status?: number, cuerpo?: *, esperar?: Promise<void>})} [opciones.precios]
+ *   respuesta de `GET /v1/productos/{id}/precios` (por defecto, 404)
  */
-function iniciarApiBusquedaFalsa({ productos, categorias = [] } = {}) {
+function iniciarApiBusquedaFalsa({ productos, categorias = [], precios } = {}) {
   const peticiones = [];
   const servidor = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://api');
@@ -39,6 +41,14 @@ function iniciarApiBusquedaFalsa({ productos, categorias = [] } = {}) {
       res.writeHead(status, { ...CABECERAS_CORS, 'Content-Type': 'application/json' });
       res.end(JSON.stringify(cuerpo));
     };
+    const deProducto = url.pathname.match(/^\/v1\/productos\/([^/]+)\/precios$/);
+    if (deProducto) {
+      const respuesta = precios
+        ? precios(decodeURIComponent(deProducto[1]))
+        : { status: 404, cuerpo: { message: 'Producto no encontrado.' } };
+      if (respuesta.esperar) await respuesta.esperar;
+      return json(respuesta.status ?? 200, respuesta.cuerpo);
+    }
     if (url.pathname === RUTA_CATEGORIAS) return json(200, categorias);
     if (url.pathname === RUTA_PRODUCTOS) {
       const respuesta = productos
@@ -56,6 +66,8 @@ function iniciarApiBusquedaFalsa({ productos, categorias = [] } = {}) {
         peticiones,
         deProductos: () => peticiones.filter(({ ruta }) => ruta === RUTA_PRODUCTOS),
         deCategorias: () => peticiones.filter(({ ruta }) => ruta === RUTA_CATEGORIAS),
+        dePrecios: () =>
+          peticiones.filter(({ ruta }) => /^\/v1\/productos\/[^/]+\/precios$/.test(ruta)),
         cerrar: () => new Promise((fin) => servidor.close(() => fin())),
       });
     });
@@ -169,14 +181,29 @@ function elegir(selector, textoOpcion) {
   selector.dispatchEvent(new window.Event('change', { bubbles: true }));
 }
 
-/** Contenedor más grande alrededor de cada botón `Comparar precios` que no contiene otro botón. */
+/** Enlaces (`<a href>`) con ese texto. */
+function enlacesConTexto(texto, raiz = document) {
+  return [...raiz.querySelectorAll('a[href]')].filter(
+    (enlace) => normalizar(enlace.textContent) === texto,
+  );
+}
+
+/** Botones o enlaces con ese texto. */
+function controlesConTexto(texto, raiz = document) {
+  return [...botonesConTexto(texto, raiz), ...enlacesConTexto(texto, raiz)];
+}
+
+/**
+ * Contenedor más grande alrededor de cada control `Comparar precios` (botón o enlace) que no
+ * contiene el de otra tarjeta.
+ */
 function tarjetas() {
-  return botonesConTexto(TEXTOS.comparar).map((boton) => {
-    let tarjeta = boton;
+  return controlesConTexto(TEXTOS.comparar).map((control) => {
+    let tarjeta = control;
     while (
       tarjeta.parentElement &&
       tarjeta.parentElement !== document.body &&
-      botonesConTexto(TEXTOS.comparar, tarjeta.parentElement).length === 1
+      controlesConTexto(TEXTOS.comparar, tarjeta.parentElement).length === 1
     ) {
       tarjeta = tarjeta.parentElement;
     }
@@ -192,6 +219,8 @@ module.exports = {
   producto,
   respuestaDeBusqueda,
   botonesConTexto,
+  enlacesConTexto,
+  controlesConTexto,
   selectorRotulado,
   opcionesDe,
   campoDeBusqueda,

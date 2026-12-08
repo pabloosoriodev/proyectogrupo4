@@ -70,6 +70,7 @@ function entornoDelProceso(destino, entornoExtra, quitar) {
     // búsqueda entregan los valores iniciales del contrato y no dependen del `.env` del usuario.
     UMBRAL_BUSQUEDA: '0.3',
     RESULTADOS_POR_PAGINA: '20',
+    HORAS_PRECIO_VIGENTE: '24',
     ...entornoExtra,
   };
   for (const clave of quitar) delete env[clave];

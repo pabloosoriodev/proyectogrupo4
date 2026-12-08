@@ -111,7 +111,8 @@ const COMERCIOS_DE_PRUEBA = [
  * @param {Array<{
  *   nombre: string, marca?: string|null, tamanoValor?: number|null, tamanoUnidad?: string|null,
  *   multiplo?: number, categoria?: string|null,
- *   publicaciones?: Array<{comercio?: string, regular: number, oferta?: number|null, horasAtras?: number}>
+ *   publicaciones?: Array<{comercio?: string, regular: number, oferta?: number|null, horasAtras?: number,
+ *     fecha?: string (ISO, pisa a horasAtras), url?: string}>
  * }>} datos.grupos  `marca` es la marca para mostrar (`marca_display`); la normalizada se deriva.
  *   Sin `publicaciones`, el grupo queda sin ninguna. Sin `categoria`, `categoria_id` nulo.
  * @returns {Promise<Record<string, string>>} id (texto) de cada grupo por `nombre`
@@ -168,7 +169,7 @@ async function sembrar({ comercios = COMERCIOS_DE_PRUEBA, grupos = [] }) {
             `INSERT INTO publicacion
                (comercio_id, grupo_id, nombre_original, nombre_normalizado, marca, categoria_origen,
                 url, precio_regular, precio_oferta, fecha_captura)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() - ($10 * interval '1 hour'))`,
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($11::timestamptz, now() - ($10 * interval '1 hour')))`,
             [
               comercioId[slug],
               grupoId,
@@ -176,10 +177,11 @@ async function sembrar({ comercios = COMERCIOS_DE_PRUEBA, grupos = [] }) {
               normalizar(grupo.nombre),
               grupo.marca ?? null,
               grupo.categoria ? `/${grupo.categoria}/` : null,
-              `https://${slug}.prueba.test/p/${grupoId}-${contador}`,
+              publicacion.url ?? `https://${slug}.prueba.test/p/${grupoId}-${contador}`,
               publicacion.regular,
               publicacion.oferta ?? null,
               publicacion.horasAtras ?? 0,
+              publicacion.fecha ?? null,
             ],
           );
         }

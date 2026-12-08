@@ -20,7 +20,11 @@ const ES_WINDOWS = process.platform === 'win32';
 const SIN_DOTENV = path.join(RAIZ_REPO, 'tests', 'fixtures', 'sinDotenv.js').replace(/\\/g, '/');
 
 /** Entorno de una API de HU-03 sana (la prueba lo cambia con `entorno` y `quitar`). */
-function entornoBase({ umbral = UMBRAL_INICIAL, porPagina = POR_PAGINA_INICIAL } = {}) {
+function entornoBase({
+  umbral = UMBRAL_INICIAL,
+  porPagina = POR_PAGINA_INICIAL,
+  horas = '24',
+} = {}) {
   const env = { ...leerDotEnv(), ...process.env };
   return {
     // Solo la conexión del `.env`; usuario, base y umbrales los fija la prueba.
@@ -33,6 +37,7 @@ function entornoBase({ umbral = UMBRAL_INICIAL, porPagina = POR_PAGINA_INICIAL }
     CORS_ALLOWED_ORIGIN: ORIGEN_CORS_DE_PRUEBA,
     [VARIABLES.umbral]: String(umbral),
     [VARIABLES.porPagina]: String(porPagina),
+    HORAS_PRECIO_VIGENTE: String(horas),
     NODE_OPTIONS: `--require "${SIN_DOTENV}"`,
   };
 }
@@ -42,8 +47,11 @@ function entornoBase({ umbral = UMBRAL_INICIAL, porPagina = POR_PAGINA_INICIAL }
  * @param {{umbral?: string|number, porPagina?: string|number, entorno?: Record<string,string>,
  *   quitar?: string[]}} opciones
  */
-async function iniciarApiHu03({ umbral, porPagina, entorno = {}, quitar = [] } = {}) {
-  const api = await iniciarApi({ ...entornoBase({ umbral, porPagina }), ...entorno }, { quitar });
+async function iniciarApiHu03({ umbral, porPagina, horas, entorno = {}, quitar = [] } = {}) {
+  const api = await iniciarApi(
+    { ...entornoBase({ umbral, porPagina, horas }), ...entorno },
+    { quitar },
+  );
   return { ...api, pedir: pedir };
 }
 
