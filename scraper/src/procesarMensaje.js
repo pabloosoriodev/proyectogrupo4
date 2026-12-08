@@ -1,5 +1,6 @@
 // Scraper: procesa el mensaje de un comercio (ADR-0001). Es el mismo código en la Lambda (SQS) y en
-// `npm run scrape:local` (cola simulada). Los reintentos son por petición de búsqueda (decisión 24,
+// `npm run scrape:local` (cola simulada). HU-02: la agrupación va en la misma transacción que el
+// guardado. Los reintentos son por petición de búsqueda (decisión 24,
 // en el adaptador); aquí el comercio se procesa una vez: o se guarda entero o va a la DLQ.
 const { crearAdaptador } = require('./adaptadores');
 const { ScrapingError } = require('./errores');
@@ -51,13 +52,13 @@ async function leerComercio({
 
 /**
  * Procesa el mensaje { ejecucionId, comercio, busquedas }.
- * - Éxito: guarda todo en una transacción (decisión 9) y devuelve { estado: 'ok', productos }.
+ * - Éxito: guarda y agrupa todo en una transacción (decisión 9; HU-02 decisión 6) y devuelve { estado: 'ok', productos }.
  * - Fallo del comercio: publica una entrada en la DLQ (caso C3, decisión 15) y devuelve
  *   { estado: 'fallido', motivo }. Si falla la propia DLQ, el error sube.
  */
 async function procesarMensaje({ mensaje, scraping, deps }) {
-  const { repositorio, dlq, logger, fetchImpl } = deps;
-  const { ejecucionId, comercio, busquedas, maxResultadosPorBusqueda } = mensaje;
+  const { repositorio, dlq, logger, fetchImpl, agrupacion } = deps;
+  const { ejecucionId, comercio, busquedas, maxResultadosPorBusqueda, diccionarios } = mensaje;
   const log = logger.child({ ejecucionId, comercio: comercio.slug });
 
   try {
@@ -69,7 +70,15 @@ async function procesarMensaje({ mensaje, scraping, deps }) {
       fetchImpl,
       log,
     });
-    await repositorio.guardarPublicaciones(comercio.id, productos);
+    const resumen = await repositorio.guardarPublicaciones(comercio.id, productos, {
+      umbral: agrupacion.umbral,
+      diccionarios,
+    });
+    // HU-02, caso R7.
+    log.info('Agrupación terminada', {
+      gruposCreados: resumen.gruposCreados,
+      publicacionesAgrupadas: resumen.publicacionesAgrupadas,
+    });
     log.info('Comercio actualizado', { productos: productos.length });
     return { estado: 'ok', productos: productos.length };
   } catch (error) {

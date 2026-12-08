@@ -5,6 +5,7 @@
 // pudo publicar en la DLQ) y, superado maxReceiveCount, lo mueve a la DLQ (RedrivePolicy).
 const shared = require('@proyectogrupo4/shared');
 const { crearDlqSqs } = require('../aws/sqs');
+const { leerParametro } = require('../aws/parametros');
 const { procesarMensaje } = require('../procesarMensaje');
 const { crearRepositorio } = require('../repositorio');
 
@@ -23,6 +24,12 @@ async function handler(event) {
     try {
       const scraping = shared.getScrapingConfig();
       const { dlqUrl } = shared.getScraperAwsConfig();
+      // HU-02: el umbral se lee de Parameter Store en cada invocación (ADR-0010).
+      const { umbralParameterName } = shared.getAgrupacionAwsConfig();
+      const umbral = shared.parseUmbralSimilitud(
+        await leerParametro(umbralParameterName),
+        umbralParameterName,
+      );
       await procesarMensaje({
         mensaje: JSON.parse(record.body),
         scraping,
@@ -30,6 +37,7 @@ async function handler(event) {
           repositorio: crearRepositorio(getPool()),
           dlq: crearDlqSqs(dlqUrl),
           logger: shared.logger,
+          agrupacion: { umbral },
         },
       });
     } catch (error) {

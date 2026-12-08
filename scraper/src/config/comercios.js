@@ -44,6 +44,34 @@ function validarComercio(comercio, indice, origen) {
   };
 }
 
+function validarListaTextos(valor, clave, origen) {
+  if (!Array.isArray(valor) || valor.some((t) => typeof t !== 'string' || t.trim() === '')) {
+    fail(origen, `${clave} debe ser una lista de textos no vacíos`);
+  }
+  return valor.map((t) => t.trim());
+}
+
+// Casos M6 y D3: claves opcionales del contrato HU-02; si existen y son inválidas, error.
+function validarVariantes(valor, origen) {
+  const forma = 'variantes debe ser un objeto { dimensión: [[canónico, sinónimos...], ...] }';
+  if (valor === null || typeof valor !== 'object' || Array.isArray(valor)) {
+    fail(origen, forma);
+  }
+  const variantes = {};
+  for (const [dimension, valores] of Object.entries(valor)) {
+    if (dimension.trim() === '' || !Array.isArray(valores)) {
+      fail(origen, forma);
+    }
+    variantes[dimension.trim()] = valores.map((sinonimos) => {
+      if (!Array.isArray(sinonimos) || sinonimos.length === 0) {
+        fail(origen, forma);
+      }
+      return validarListaTextos(sinonimos, `variantes.${dimension}`, origen);
+    });
+  }
+  return variantes;
+}
+
 function parseComerciosConfig(texto, origen) {
   let datos;
   try {
@@ -81,10 +109,18 @@ function parseComerciosConfig(texto, origen) {
     }
     slugs.add(slug);
   }
+  const marcas =
+    datos.marcas === undefined ? [] : validarListaTextos(datos.marcas, 'marcas', origen);
+  const terminosGenericos =
+    datos.terminosGenericos === undefined
+      ? []
+      : validarListaTextos(datos.terminosGenericos, 'terminosGenericos', origen);
+  const variantes = datos.variantes === undefined ? {} : validarVariantes(datos.variantes, origen);
   return {
     comercios,
     busquedas: [...new Set(busquedas)],
     maxResultadosPorBusqueda: maxResultados,
+    diccionarios: { marcas, terminosGenericos, variantes },
   };
 }
 

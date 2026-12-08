@@ -34,6 +34,7 @@ async function ejecutar({ ejecucionId, logger = shared.logger, fetchImpl }) {
     // Toda la configuración se valida antes de pedir cualquier web (caso E2).
     const scraping = shared.getScrapingConfig();
     const local = shared.getScrapingLocalConfig();
+    const agrupacion = shared.getAgrupacionLocalConfig();
     const dbConfig = shared.getDbConfig();
     const configuracion = await cargarComerciosDesdeArchivo(local.comerciosConfigPath);
 
@@ -46,6 +47,7 @@ async function ejecutar({ ejecucionId, logger = shared.logger, fetchImpl }) {
       dlq: crearDlqLocal(local.dlqLocalPath),
       logger,
       fetchImpl,
+      agrupacion: { umbral: agrupacion.umbralSimilitud },
     };
 
     const cola = [];
