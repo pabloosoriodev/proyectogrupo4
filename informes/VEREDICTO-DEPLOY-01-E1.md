@@ -8,12 +8,31 @@
 
 ## Resultado
 
-**🟢 Cumple (vuelta 1), con NO VERIFICADO.** Todos los casos de la entrega 1 están en verde, por
+**🟢 Cumple (vuelta 1).** Todos los casos de la entrega 1 están en verde, por
 prueba (A1–A5, F1–F3 y las lecturas de la plantilla y del `samconfig.toml`) o por revisión (A6, B1–B4,
-C1–C4, E1–E2). No hubo devoluciones. Queda sin verificar lo que depende de `sam` y de Node 22 (ver
-abajo) y hay **tres aclaraciones del contrato** pendientes del humano (ver "Preguntas del TESTER").
+C1–C4, E1–E2). No hubo devoluciones. Con Node 22.23.4 y `sam` instalados se repitió el control en un
+clon limpio (ver "Verificación con Node 22"). Quedan **tres aclaraciones del contrato** pendientes del
+humano (ver "Preguntas del TESTER") y el despliegue real, fuera de esta unidad.
 
-## Cómo se verificó
+## Verificación con Node 22 (2026-12-08, tras instalar Node 22.23.4 y SAM CLI 1.174.1)
+
+Se hizo un `git clone` limpio de la rama, fuera de OneDrive, con **Node v22.23.4 / npm 10.9.9**
+(solo para esos comandos; no se cambió la versión global del humano):
+
+| Comando | Resultado |
+|---|---|
+| `npm ci` | código 0 |
+| `npm run lint` | código 0 |
+| `npm run test` | código 0 — 8 suites, 56 pasan y 1 omitida (F3, que solo corre con un Node fuera de `engines`; verificada antes con Node 24) |
+| `npm audit --omit=dev` | 0 vulnerabilidades |
+| `npm run build` | código 0 — "Build Succeeded" (SAM) y Vite |
+| `sam validate --lint --template-file infra/template.yaml` | "is a valid SAM Template" |
+| `npm run test:integration` (`comparador_test`) | código 0 — 14 suites, **202/202** |
+
+Esto también cierra, para la rama de HU-02 que está debajo de esta, los NO VERIFICADO de Node 22 y
+`sam validate`.
+
+## Cómo se verificó (primera pasada, Node 24)
 
 - **Node v24.21.0 / npm 11**, no la 22.23.4 / 10 del proyecto: **NO VERIFICADO con Node 22**.
 - Base de pruebas: contenedor `comparador-pg-test` (`postgres:16`, puerto 55432). El LEAD ejecutó
@@ -85,10 +104,8 @@ Estas tres se recogerían en una **v3.1** del contrato (aclaraciones, sin cambio
 
 ## NO VERIFICADO para decisión humana
 
-1. **`sam validate --lint`** (`sam` no está instalado) y el despliegue.
-2. **Node 22.23.4 / npm 10** (se usó v24.21.0 / npm 11; el comportamiento con Node 22 sí está cubierto
-   por F3 solo en negativo).
-3. **Despliegue real a AWS** (`DEPLOY-PLAN.md`): fuera de esta unidad.
+Ninguno propio de la entrega 1. Queda fuera de esta unidad el **despliegue real a AWS**
+(`DEPLOY-PLAN.md`), que se autoriza aparte.
 
 ## Para cerrar
 
