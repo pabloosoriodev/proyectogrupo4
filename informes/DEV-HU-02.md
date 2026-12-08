@@ -1,6 +1,6 @@
 # Informe DEV — HU-02 Reconocer el mismo producto por nombre similar
 
-**Contrato:** `contratos/CONTRATO-HU-02.md` v3 · **Rama:** `feature/hu-02-agrupacion` · **Fecha:** 2026-12-08
+**Contrato:** `contratos/CONTRATO-HU-02.md` **v4** (Aprobado; la v3 se construyó primero y la v4 no exigió cambios de código) · **Rama:** `feature/hu-02-agrupacion` · **Fecha:** 2026-12-08
 **Estado:** código y migración entregados; **la migración no se ejecutó y nada se verificó contra PostgreSQL** (ver "NO VERIFICADO").
 
 ## Qué se creó
@@ -27,6 +27,11 @@ Sin dependencias nuevas.
 1. Aplicar la migración (ver abajo) y poner `UMBRAL_SIMILITUD=0.6` en `.env`.
 2. Añadir `marcas`, `terminosGenericos` y `variantes` al JSON de `COMERCIOS_CONFIG_PATH` (valores iniciales de la sección D del contrato) y apuntar a webs falsas VTEX (no a webs reales).
 3. `npm run scrape:local` y consultar `publicacion.grupo_id` y `producto_grupo`.
+
+## Revisión por la v4 (R7, G6, decisiones 26 y 27)
+
+- **R7 / decisión 26:** ya se cumplía. `publicacionesAgrupadas` = publicaciones del comercio cuyo `grupo_id` pasó de nulo a no nulo en la ejecución (las que crearon un grupo y las que se unieron); no cuenta las que ya tenían grupo. `gruposCreados` = grupos nuevos creados para ese comercio en la ejecución. Ambos salen de `agrupar.js` y se registran en `procesarMensaje.js`.
+- **G6 / decisión 27:** sin cambios. `nombre_display` = `nombre_original` de la publicación que crea el grupo, por lo que coincide con alguna publicación del grupo sin importar el orden de los comercios.
 
 ## Decisiones de implementación que el contrato no fijaba (revisar)
 
