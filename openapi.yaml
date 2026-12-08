@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Comparador de precios — API pública de lectura
-  version: 0.1.0-sprint0
+  version: 0.2.0-hu03
   description: >
-    Contrato de la API REST de solo lectura (ADR-0007). En el Sprint 0 solo existe el endpoint
-    de salud. Los endpoints de productos, precios y categorías se agregan con HU-03 y HU-04.
-    Cualquier cambio a este contrato lo hace el LEAD antes de que se implemente.
+    Contrato de la API REST de solo lectura (ADR-0007). Incluye el endpoint de salud (Sprint 0) y, con
+    HU-03, la búsqueda de productos agrupados y la lista de categorías. El endpoint de precios por
+    comercio llega con HU-04. Cualquier cambio a este contrato lo hace el LEAD antes de que se
+    implemente. Contrato de comportamiento: `contratos/CONTRATO-HU-03.md` (v3).
 servers:
   - url: http://localhost:3000
     description: Desarrollo local (`npm run dev:api`)
@@ -36,6 +37,116 @@ paths:
               example:
                 status: degraded
                 db: error
+  /v1/productos:
+    get:
+      operationId: buscarProductos
+      summary: Busca productos agrupados por nombre, marca o categoría
+      description: >
+        Público, sin autenticación (HU-03, criterio 1). El término `q` es obligatorio: se recorta y debe
+        tener entre 2 y 100 caracteres. Coincide con el nombre, la marca o la categoría del producto,
+        sin distinguir mayúsculas ni tildes, y tolera errores de tipeo según `UMBRAL_BUSQUEDA`. `marca` y
+        `categoria` filtran por igualdad sobre el valor normalizado. Cada página trae como máximo
+        `RESULTADOS_POR_PAGINA` productos (valor inicial 20). Los precios están en soles.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Término de búsqueda (entre 2 y 100 caracteres, ya recortado).
+          schema:
+            type: string
+          example: leche
+        - name: marca
+          in: query
+          required: false
+          description: Filtra por marca (sin distinguir mayúsculas ni tildes).
+          schema:
+            type: string
+          example: Gloria
+        - name: categoria
+          in: query
+          required: false
+          description: Filtra por nombre de categoría (sin distinguir mayúsculas ni tildes).
+          schema:
+            type: string
+          example: Lácteos
+        - name: page
+          in: query
+          required: false
+          description: Número de página, empezando en 1.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: >
+            Resultado de la búsqueda. Sin coincidencias (o con una página fuera de rango), `productos` viene
+            vacío. `marcas` lista las marcas de todas las coincidencias, aplicando `q` y `categoria` pero no
+            el filtro `marca`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusquedaRespuesta"
+              example:
+                productos:
+                  - id: "130"
+                    nombre: Leche Gloria Entera Lata 400 g
+                    marca: Gloria
+                    tamano: 400 g
+                    precioMin: 4.9
+                    cantidadComercios: 3
+                marcas: [Gloria]
+                total: 1
+                pagina: 1
+                porPagina: 20
+        "400":
+          description: El término es inválido o `page` no es un entero mayor o igual que 1.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                terminoInvalido:
+                  value:
+                    message: El término de búsqueda debe tener entre 2 y 100 caracteres.
+                paginaInvalida:
+                  value:
+                    message: El parámetro page debe ser un entero mayor o igual que 1.
+        "503":
+          description: La base de datos no está disponible o no responde a tiempo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Servicio no disponible.
+  /v1/categorias:
+    get:
+      operationId: listarCategorias
+      summary: Lista las categorías para el filtro de la búsqueda
+      description: >
+        Público, sin autenticación. Devuelve solo las categorías con al menos un producto con publicaciones
+        activas, ordenadas por nombre. Sin categorías, devuelve una lista vacía.
+      responses:
+        "200":
+          description: Lista de categorías.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Categoria"
+              example:
+                - id: "1"
+                  nombre: Lácteos
+        "503":
+          description: La base de datos no está disponible o no responde a tiempo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: Servicio no disponible.
 components:
   schemas:
     HealthOk:
@@ -56,3 +167,68 @@ components:
           const: degraded
         db:
           const: error
+    Producto:
+      type: object
+      additionalProperties: false
+      required: [id, nombre, marca, tamano, precioMin, cantidadComercios]
+      properties:
+        id:
+          type: string
+          description: Identificador del producto agrupado (texto).
+        nombre:
+          type: string
+        marca:
+          type: [string, "null"]
+          description: Marca tal como la escribe el comercio; nula si el producto no tiene marca.
+        tamano:
+          type: [string, "null"]
+          description: >
+            Tamaño formateado (por ejemplo `400 g`, `1.5 L`, `6 u` o `6 x 330 ml`); nulo si no tiene tamaño.
+        precioMin:
+          type: number
+          minimum: 0
+          description: Precio más bajo para comparar, en soles (oferta si existe; si no, el regular).
+        cantidadComercios:
+          type: integer
+          minimum: 1
+          description: En cuántos comercios activos está disponible.
+    BusquedaRespuesta:
+      type: object
+      additionalProperties: false
+      required: [productos, marcas, total, pagina, porPagina]
+      properties:
+        productos:
+          type: array
+          items:
+            $ref: "#/components/schemas/Producto"
+        marcas:
+          type: array
+          items:
+            type: string
+          description: Marcas de todas las coincidencias, sin repetir y en orden alfabético.
+        total:
+          type: integer
+          minimum: 0
+          description: Coincidencias en todas las páginas, después de los filtros.
+        pagina:
+          type: integer
+          minimum: 1
+        porPagina:
+          type: integer
+          minimum: 1
+    Categoria:
+      type: object
+      additionalProperties: false
+      required: [id, nombre]
+      properties:
+        id:
+          type: string
+        nombre:
+          type: string
+    Error:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string

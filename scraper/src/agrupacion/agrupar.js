@@ -1,3 +1,5 @@
+const { limpiar } = require('./normalizar');
+
 // Agrupación al guardar (HU-02, ADR-0005): asigna un producto_grupo a las publicaciones de un
 // comercio que aún no tienen. Corre dentro de la transacción del repositorio (decisión 6), así que
 // un fallo deja intactas las publicaciones y los grupos del comercio (caso R1).
@@ -10,7 +12,7 @@ const CLAVE_BLOQUEO_AGRUPACION = '7300201';
 const ESPERA_BLOQUEO_MS = 50;
 
 const SELECT_SIN_GRUPO = `
-  SELECT id, nombre_original, marca
+  SELECT id, nombre_original, marca, categoria_origen
   FROM publicacion
   WHERE comercio_id = $1 AND grupo_id IS NULL
   ORDER BY id
@@ -41,9 +43,18 @@ const SELECT_CANDIDATO = `
 const INSERT_GRUPO = `
   INSERT INTO producto_grupo (
     nombre_display, marca_normalizada, tamano_valor, tamano_unidad, multiplo, variantes,
-    resto_normalizado
+    resto_normalizado, categoria_id, marca_display
   )
-  VALUES ($1, $2, $3, $4, $5, $6, $7)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+  RETURNING id
+`;
+
+// HU-03 (I5): la categoría de un grupo nuevo es el primer nivel del camino de la publicación que lo
+// crea; si no existe se crea. El DO UPDATE sin cambios solo hace que RETURNING devuelva el id.
+const UPSERT_CATEGORIA = `
+  INSERT INTO categoria (nombre, nombre_normalizado)
+  VALUES ($1, $2)
+  ON CONFLICT (nombre_normalizado) DO UPDATE SET nombre = categoria.nombre
   RETURNING id
 `;
 
@@ -53,6 +64,12 @@ const UPDATE_PUBLICACIONES = `
   FROM unnest($1::bigint[], $2::bigint[], $3::text[]) AS d(id, grupo_id, nombre_normalizado)
   WHERE p.id = d.id
 `;
+
+// "/Lácteos/Leches/Leche Evaporada/" -> "Lácteos"; sin camino, null.
+function primerNivel(categoriaOrigen) {
+  const nivel = (categoriaOrigen ?? '').split('/').find((parte) => parte.trim() !== '');
+  return nivel === undefined ? null : nivel.trim();
+}
 
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -74,6 +91,19 @@ async function tomarBloqueo(cliente) {
  */
 async function agruparPublicaciones(cliente, { comercioId, analizador, umbral }) {
   await tomarBloqueo(cliente);
+  const categorias = new Map();
+  async function categoriaId(categoriaOrigen) {
+    const nombre = primerNivel(categoriaOrigen);
+    const normalizado = nombre === null ? '' : limpiar(nombre);
+    if (normalizado === '') {
+      return null;
+    }
+    if (!categorias.has(normalizado)) {
+      const { rows } = await cliente.query(UPSERT_CATEGORIA, [nombre, normalizado]);
+      categorias.set(normalizado, rows[0].id);
+    }
+    return categorias.get(normalizado);
+  }
   const { rows: pendientes } = await cliente.query(SELECT_SIN_GRUPO, [comercioId]);
 
   let gruposCreados = 0;
@@ -105,6 +135,8 @@ async function agruparPublicaciones(cliente, { comercioId, analizador, umbral })
         publicacion.nombre_original,
         ...claves,
         analisis.restoNormalizado,
+        await categoriaId(publicacion.categoria_origen),
+        publicacion.marca?.trim() || null,
       ]);
       grupoId = rows[0].id;
       gruposCreados += 1;

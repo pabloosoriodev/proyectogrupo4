@@ -1,4 +1,4 @@
-// npm run build:api — empaqueta la Lambda de salud con esbuild antes de `sam build`.
+// npm run build:api — empaqueta las Lambdas de la API (salud y catálogo de HU-03) con esbuild antes de `sam build`.
 // El resultado (handler + shared/ + pg + dotenv en un solo archivo) va a infra/dist/api, que es el
 // CodeUri de la función. Así `sam build` no ejecuta npm sobre el monorepo: su paso NpmUpdate
 // podaba node_modules con npm 10 (Node 22).
@@ -7,23 +7,22 @@ const path = require('node:path');
 const esbuild = require('esbuild');
 
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
-const ENTRY_POINT = path.join(ROOT_DIR, 'api', 'src', 'handlers', 'health.js');
+const HANDLERS_DIR = path.join(ROOT_DIR, 'api', 'src', 'handlers');
 const OUT_DIR = path.join(ROOT_DIR, 'infra', 'dist', 'api');
 
 // package.json sin dependencias: el builder de Node de SAM lo exige, pero no tiene nada que instalar.
 const FUNCTION_MANIFEST = {
-  name: 'health-function',
+  name: 'api-functions',
   version: '0.1.0',
   private: true,
-  main: 'health.js',
 };
 
 async function main() {
   try {
     await fs.rm(OUT_DIR, { recursive: true, force: true });
     await esbuild.build({
-      entryPoints: [ENTRY_POINT],
-      outfile: path.join(OUT_DIR, 'health.js'),
+      entryPoints: [path.join(HANDLERS_DIR, 'health.js'), path.join(HANDLERS_DIR, 'catalogo.js')],
+      outdir: OUT_DIR,
       bundle: true,
       platform: 'node',
       target: 'node22',
@@ -39,7 +38,7 @@ async function main() {
     console.info(
       JSON.stringify({
         level: 'info',
-        message: 'Lambda de salud empaquetada',
+        message: 'Lambdas de la API empaquetadas',
         outDir: path.relative(ROOT_DIR, OUT_DIR),
       }),
     );
