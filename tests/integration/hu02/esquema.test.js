@@ -15,7 +15,7 @@ const { TABLA_GRUPO, EXTENSION_TRIGRAMAS } = require('../../fixtures/hu02/contra
 describe('[HU-02 I] esquema de la base de pruebas', () => {
   beforeAll(exigirBaseHu02);
 
-  test('[I1] producto_grupo tiene las columnas del contrato y no tiene categoria_id', async () => {
+  test('[I1] producto_grupo tiene las columnas del contrato', async () => {
     const columnas = await columnasDeGrupo();
 
     expect(columnas).toEqual(
@@ -30,19 +30,7 @@ describe('[HU-02 I] esquema de la base de pruebas', () => {
         'resto_normalizado',
       ]),
     );
-    expect(columnas).not.toContain('categoria_id');
-  });
-
-  test('[I1] no existe la tabla categoria (decisión 14)', async () => {
-    const existe = await conBase(async (cliente) => {
-      const { rows } = await cliente.query(
-        `SELECT 1 FROM information_schema.tables
-          WHERE table_schema = current_schema() AND table_name = 'categoria'`,
-      );
-      return rows.length > 0;
-    });
-
-    expect(existe).toBe(false);
+    // `categoria_id` llegó con HU-03 (decisión 14 de HU-02 la difería; ver tests de HU-03, I2).
   });
 
   test('[I1] marca_normalizada, tamano_valor y tamano_unidad admiten nulos', async () => {
