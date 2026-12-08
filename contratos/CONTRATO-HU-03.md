@@ -1,8 +1,8 @@
 # CONTRATO — HU-03 Buscar productos
 
 **Tipo:** Feature
-**Versión:** v1
-**Estado:** Pendiente de aprobación
+**Versión:** v2
+**Estado:** Pendiente de aprobación (decisiones 3, 4 y 12 aprobadas el 2026-12-08; el humano revisa el resto)
 **Origen:** [`hus/HU-03-buscar-productos.md`](../hus/HU-03-buscar-productos.md)
 (PRD v1.2, CAMBIO-01) · Jira [KAN-3](https://grupo4aifirst.atlassian.net/browse/KAN-3)
 
@@ -274,8 +274,8 @@ el maquetado estático del Sprint 0. Cargar `/buscar` es público (sin login).
 |---|---|---|---|
 | 1 | El término se recorta; entre 2 y 100 caracteres; `%`, `_` y `'` se buscan literalmente | La HU fija "2 o más"; no dice el máximo ni el tratamiento de comodines | Pendiente |
 | 2 | `page` empieza en 1, entero ≥ 1; sin `page` = 1; inválida = 400; fuera de rango = 200 vacío | El TDD habla de página de 20 sin definir `page` | Pendiente |
-| 3 | Regla de coincidencia: el término normalizado está contenido en el nombre, la marca o la categoría, o la similitud de trigramas con el nombre es ≥ `UMBRAL_BUSQUEDA` | ADR-0006 dice "contiene o se parece", sin la regla exacta; la categoría como parte del término sale del PRD ("por nombre, marca o categoría") | Pendiente |
-| 4 | El término es obligatorio aunque haya filtros; no se navega por categoría sin término | El criterio 8 pide no ejecutar la búsqueda sin término | Pendiente |
+| 3 | Regla de coincidencia: el término normalizado está contenido en el nombre, la marca o la categoría, o la similitud de trigramas con el nombre es ≥ `UMBRAL_BUSQUEDA` | ADR-0006 dice "contiene o se parece", sin la regla exacta; la categoría como parte del término sale del PRD ("por nombre, marca o categoría") | Aprobada (humano, 2026-12-08) |
+| 4 | El término es obligatorio aunque haya filtros; no se navega por categoría sin término | El criterio 8 pide no ejecutar la búsqueda sin término | Aprobada (humano, 2026-12-08) |
 | 5 | Forma de la respuesta: objeto `{ productos, total, pagina, porPagina }`; `id` en texto; `tamano` sin ñ y como texto formateado (D7); `precioMin` número; categorías `{ id, nombre }` con `id` en texto | ADR-0007 dice "lista"; SPRINT0 DoD 18 pide un total ("12 productos encontrados") y ADR-0007 llama al campo `tamaño`; los `bigint` de PostgreSQL llegan como texto | Pendiente |
 | 6 | Los comercios inactivos no cuentan ni aportan precio | El PRD y el TDD no lo dicen | Pendiente |
 | 7 | `producto_grupo.marca_display` (texto) con la marca como la escribe el comercio | El grupo solo guarda `marca_normalizada` (sin tildes ni mayúsculas): `costeno` no es una marca para mostrar | Pendiente |
@@ -283,7 +283,7 @@ el maquetado estático del Sprint 0. Cargar `/buscar` es público (sin login).
 | 9 | `GET /v1/categorias` devuelve solo las categorías con al menos un grupo con publicaciones activas, ordenadas por nombre | ADR-0007 no lo dice | Pendiente |
 | 10 | Errores 400 y 503 con cuerpo `{ "message": ... }` y los textos de "Nombres que no se negocian" | ADR-0007 no define errores | Pendiente |
 | 11 | Una función `ProductosFunction` atiende las dos rutas nuevas; `UMBRAL_BUSQUEDA` y `RESULTADOS_POR_PAGINA` en Parameter Store; concurrencia reservada con valor inicial 10 | El presupuesto de conexiones de DEPLOY-PLAN suma 14 y cada función con base usa 1 por instancia | Pendiente |
-| 12 | La categoría de un grupo es el **primer nivel** de `categoria_origen` de la publicación que lo **crea** | TDD: "categoria_id" sin regla de origen; VTEX da un camino con varios niveles | Pendiente |
+| 12 | La categoría de un grupo es el **primer nivel** de `categoria_origen` de la publicación que lo **crea** | TDD: "categoria_id" sin regla de origen; VTEX da un camino con varios niveles | Aprobada (humano, 2026-12-08) |
 | 13 | La migración completa `categoria_id` y `marca_display` de los grupos existentes con su publicación más antigua | Hay grupos creados por HU-02 sin esos datos | Pendiente |
 | 14 | Textos, estados y URL de la web (J1, J6, J10, J11, J12) | La HU no fija estos mensajes | Pendiente |
 | 15 | Las marcas del selector salen de los resultados cargados, sin endpoint nuevo | ADR-0007 solo define `/v1/categorias` | Pendiente |
@@ -298,33 +298,28 @@ el maquetado estático del Sprint 0. Cargar `/buscar` es público (sin login).
 
 ## Preguntas abiertas para el humano
 
-1. **Categoría de un grupo (decisión 12):** ¿primer nivel de `categoria_origen` de la publicación que
-   crea el grupo? Los comercios usan árboles distintos (por ejemplo "Abarrotes" y "Lácteos" para un
-   mismo producto), así que el filtro de categoría puede dejar fuera productos de otros comercios.
-   Alternativas: el último nivel, o la categoría que más se repite entre las publicaciones del grupo.
-   Propuesta: primer nivel de la publicación que crea el grupo.
-2. **¿El término puede coincidir también con la categoría (B6)?** Propuesta: sí, como dice el PRD
-   ("por nombre, marca o categoría"). Si no, `q=lacteos` no devolvería nada y la categoría solo se
-   usaría como filtro.
-3. **¿El término es obligatorio aunque se elija un filtro (C5)?** Propuesta: sí. Si quieres navegar por
-   categoría sin escribir, habría que cambiar el criterio 8.
-4. **Forma de la respuesta y del campo `tamaño` (decisión 5):** objeto con `{ productos, total,
-   pagina, porPagina }`, `tamano` sin ñ y `id` como texto, que se aparta de lo que dice el ADR-0007
-   ("lista" y `tamaño`). ¿Se aprueba y se actualiza el ADR?
-5. **Marca para mostrar (decisión 7):** una columna nueva `marca_display` en `producto_grupo`, que se
-   completa al crear el grupo. ¿Se aprueba?
-6. **Comercios inactivos (decisión 6):** ¿no cuentan ni aportan precio?
-7. **Lambda y conexiones (decisión 11):** una función nueva con concurrencia reservada 10. Con eso el
-   total de conexiones de la aplicación sube de 14 a 24 de unas 80 de `db.t4g.micro`
-   (NO VERIFICADO). ¿Se acepta?
-8. **ADR-0006 y SPRINT0 (avisos):** ¿se actualizan ahora (ADR-0006: índice propio; SPRINT0: DoD 18–20
+Resueltas el 2026-12-08 (v2): la categoría de un grupo es el primer nivel de `categoria_origen` de la
+publicación que lo crea (decisión 12); el término coincide también con la categoría (decisión 3) y es
+obligatorio aunque haya filtros (decisión 4). El humano **revisa el resto**; pendientes:
+
+1. **Forma de la respuesta y del campo `tamano` (decisión 5):** objeto `{ productos, total, pagina,
+   porPagina }`, `tamano` sin ñ y `id` como texto, que se aparta de lo que dice el ADR-0007 ("lista" y
+   `tamaño`). ¿Se aprueba y se actualiza el ADR?
+2. **Marca para mostrar (decisión 7):** columna nueva `producto_grupo.marca_display`, completada al crear
+   el grupo. ¿Se aprueba?
+3. **Comercios inactivos (decisión 6):** ¿no cuentan ni aportan precio?
+4. **Lambda y conexiones (decisión 11):** una función nueva con concurrencia reservada 10. Con eso el
+   total de conexiones de la aplicación sube de 14 a 24 de unas 80 de `db.t4g.micro` (NO VERIFICADO).
+   ¿Se acepta?
+5. **ADR-0006 y SPRINT0 (avisos):** ¿se actualizan ahora (ADR-0006: índice propio; SPRINT0: DoD 18–20
    reemplazados) o al cerrar HU-03?
-9. **Aprobación de las decisiones propuestas 1 a 15**, o los cambios que correspondan.
-10. **Jira KAN-3:** sin cambios en esta propuesta; si se aprueban las decisiones 4 y 14, conviene
-    reflejarlas en los criterios de la tarjeta.
+6. **Aprobación de las decisiones propuestas 1, 2, 5 a 11 y 13 a 15**, o los cambios que correspondan.
+7. **Jira KAN-3:** si se aprueban las decisiones 4 y 14, conviene reflejarlas en los criterios de la
+   tarjeta.
 
 ## Changelog
 
 | Versión | Fecha | Cambio | Motivo | Aprobado por |
 |---|---|---|---|---|
 | v1 | 2026-12-08 | Versión inicial | Inicio de HU-03 (KAN-3) | — |
+| v2 | 2026-12-08 | Decisiones 3, 4 y 12 aprobadas (categoría = primer nivel de la publicación que crea el grupo; el término coincide con la categoría y es obligatorio); preguntas 1 a 3 resueltas | Respuestas del humano a la v1 | Humano (decisiones 3, 4 y 12); el resto en revisión |
