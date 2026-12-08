@@ -74,6 +74,26 @@ function getScrapingLocalConfig() {
   };
 }
 
+// HU-02: umbral de similitud (ADR-0010). Un número entre 0 y 1; vacío o ausente cuenta como falta.
+function parseUmbralSimilitud(texto, origen = 'la variable de entorno UMBRAL_SIMILITUD') {
+  const valor = typeof texto === 'string' ? texto.trim() : '';
+  const numero = /^(\d+\.?\d*|\.\d+)$/.test(valor) ? Number(valor) : Number.NaN;
+  if (!(numero >= 0 && numero <= 1)) {
+    throw new ConfigError(`UMBRAL_SIMILITUD debe ser un número entre 0 y 1 (${origen})`);
+  }
+  return numero;
+}
+
+// HU-02 en local: UMBRAL_SIMILITUD viene del entorno.
+function getAgrupacionLocalConfig() {
+  return { umbralSimilitud: parseUmbralSimilitud(readRequired('UMBRAL_SIMILITUD')) };
+}
+
+// HU-02 en AWS: nombre del parámetro de Parameter Store con el umbral (ADR-0010).
+function getAgrupacionAwsConfig() {
+  return { umbralParameterName: readRequired('UMBRAL_SIMILITUD_PARAMETER_NAME') };
+}
+
 // HU-01 en AWS: nombre del parámetro de Parameter Store (ADR-0010) y cola del pipeline.
 function getOrquestadorAwsConfig() {
   return {
@@ -98,4 +118,7 @@ module.exports = {
   getScrapingLocalConfig,
   getOrquestadorAwsConfig,
   getScraperAwsConfig,
+  parseUmbralSimilitud,
+  getAgrupacionLocalConfig,
+  getAgrupacionAwsConfig,
 };

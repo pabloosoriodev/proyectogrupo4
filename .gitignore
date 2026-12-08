@@ -14,3 +14,6 @@ web/dist/
 # Pruebas y logs
 coverage/
 *.log
+
+# Claude Code: junction local a .agents/skills (crear con: mklink /J .claude\skills .agents\skills)
+.claude/skills/

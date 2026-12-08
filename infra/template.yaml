@@ -42,7 +42,9 @@ Parameters:
   # --- HU-01: scraping diario ---
   Entorno:
     Type: String
-    Description: Entorno (p. ej. dev, prod); arma el nombre /comparador/{entorno}/comercios (ADR-0010).
+    Description: >
+      Entorno (p. ej. dev, prod); arma los nombres /comparador/{entorno}/comercios y
+      /comparador/{entorno}/UMBRAL_SIMILITUD (ADR-0010; HU-02, valor inicial del umbral: 0.6).
   ScrapingScheduleExpression:
     Type: String
     Default: cron(0 6 * * ? *)
@@ -178,10 +180,16 @@ Resources:
           SCRAPING_TIMEOUT_MS: !Ref ScrapingTimeoutMs
           SCRAPING_USER_AGENT: !Ref ScrapingUserAgent
           SCRAPING_DLQ_URL: !Ref ScrapingDlq
+          # HU-02: solo el nombre; el valor (inicial 0.6) vive en Parameter Store (ADR-0010).
+          UMBRAL_SIMILITUD_PARAMETER_NAME: !Sub '/comparador/${Entorno}/UMBRAL_SIMILITUD'
       Policies:
         # El scraper publica él mismo la entrada de la DLQ (caso C3, decisión 15).
         - SQSSendMessagePolicy:
             QueueName: !GetAtt ScrapingDlq.QueueName
+        # HU-02: lee el umbral de similitud (U3). El parámetro se crea fuera de la plantilla, igual
+        # que /comparador/{entorno}/comercios, para que su valor no quede escrito aquí.
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub 'comparador/${Entorno}/UMBRAL_SIMILITUD'
       Events:
         ScrapingQueueEvent:
           Type: SQS

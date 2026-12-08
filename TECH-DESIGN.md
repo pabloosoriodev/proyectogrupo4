@@ -62,7 +62,7 @@ secretos se leen de SSM Parameter Store (ADR 0010).
 | [ADR-0002](adrs/0002-postgresql-en-amazon-rds.md) | PostgreSQL alojado en Amazon RDS | Aceptado |
 | [ADR-0003](adrs/0003-red-rds-publico-endurecido.md) | Lambdas fuera de VPC y RDS con acceso público endurecido | Aceptado |
 | [ADR-0004](adrs/0004-scraping-hibrido-por-adaptador.md) | Scraping híbrido con un adaptador por comercio | Aceptado |
-| [ADR-0005](adrs/0005-agrupacion-productos-claves-duras-pg-trgm.md) | Agrupación de productos con claves duras + pg_trgm | Aceptado |
+| [ADR-0005](adrs/0005-agrupacion-productos-claves-duras-pg-trgm.md) | Agrupación híbrida: claves duras, variantes y pg_trgm (enmendado 2026-12-08) | Aceptado |
 | [ADR-0006](adrs/0006-busqueda-postgresql-unaccent-pg-trgm.md) | Búsqueda en PostgreSQL con unaccent + pg_trgm | Aceptado |
 | [ADR-0007](adrs/0007-api-rest-contrato-openapi.md) | API REST de solo lectura con contrato OpenAPI primero | Aceptado |
 | [ADR-0008](adrs/0008-frontend-react-vite-spa.md) | Frontend SPA en React + Vite servida estáticamente | Aceptado |
@@ -80,7 +80,7 @@ lo que cada publicación guarda **solo su último precio** conocido.
 |---|---|---|
 | `comercio` | `id`, `slug` (único), `nombre`, `activo` | Datos para mostrar y relacionar. La configuración de scraping (URL, tipo de adaptador, límites) vive en Parameter Store bajo el mismo `slug` (ADR 0010). |
 | `categoria` | `id`, `nombre`, `nombre_normalizado` (único) | Alimenta el filtro de HU-03. |
-| `producto_grupo` | `id`, `nombre_display`, `marca_normalizada`, `tamano_valor`, `tamano_unidad` (ml / g / u), `resto_normalizado`, `categoria_id` | Producto "lógico" agrupado (ADR 0005). Índice sobre (`marca_normalizada`, `tamano_valor`, `tamano_unidad`) e índice GIN de trigramas sobre el texto normalizado (ADR 0005 y 0006). |
+| `producto_grupo` | `id`, `nombre_display`, `marca_normalizada`, `tamano_valor`, `tamano_unidad` (ml / g / u), `multiplo`, `variantes`, `resto_normalizado`, `categoria_id` | Producto "lógico" agrupado (ADR 0005). `multiplo`: unidades por paquete (1 si no es multipaquete). `variantes`: clave de variantes (sabor, tipo, azúcar, presentación; vacía si no tiene). Índice sobre (`marca_normalizada`, `tamano_valor`, `tamano_unidad`, `multiplo`, `variantes`) e índice GIN de trigramas sobre `resto_normalizado` (ADR 0005). El índice para la búsqueda (ADR 0006) lo define HU-03. `categoria_id` llega con HU-03. |
 | `publicacion` | `id`, `comercio_id`, `grupo_id`, `nombre_original`, `nombre_normalizado`, `marca`, `categoria_origen`, `url`, `precio_regular` (numeric), `precio_oferta` (numeric, nulo), `fecha_captura` | Un producto tal como lo publica un comercio. Único por (`comercio_id`, `url`). Un comercio que falla no modifica sus filas (ADR 0011). Precios en soles (PRD RN-1). |
 
 Relaciones: `comercio 1─N publicacion N─1 producto_grupo N─1 categoria`.
@@ -104,6 +104,7 @@ Todos viven en Parameter Store (ADR 0010) y se ajustan con datos reales sin camb
 | Parámetro | Valor inicial |
 |---|---|
 | `UMBRAL_SIMILITUD` (agrupación) | 0.6 |
+| Diccionarios de agrupación (marcas, términos genéricos, variantes) | Valores iniciales en `CONTRATO-HU-02.md`; se editan sin cambiar código |
 | Umbral de similitud de búsqueda | 0.3 |
 | Resultados por página | 20 |
 | Intentos totales por comercio (`maxReceiveCount`) | 3 (1 intento + 2 reintentos) |
@@ -142,6 +143,11 @@ Todos viven en Parameter Store (ADR 0010) y se ajustan con datos reales sin camb
 - [ ] Un producto que no supera el umbral con ningún grupo crea un grupo nuevo.
 - [ ] Si un comercio tiene dos publicaciones en el mismo grupo, la comparación usa la de menor
       precio.
+- [ ] "Coca Cola Zero 1.5L" y "Coca Cola 1.5L" quedan en grupos distintos, y "Leche Gloria Entera
+      1L" y "Leche Gloria Descremada 1L" quedan en grupos distintos (variantes incompatibles, ADR 0005).
+- [ ] Un resto del nombre vacío no agrupa ni rechaza por sí solo: se agrupan dos productos con el
+      resto vacío solo si coinciden marca, tamaño, multipaquete y variantes; si uno tiene resto y
+      el otro no, no se agrupan.
 
 ### Búsqueda de productos (HU-03)
 
@@ -191,8 +197,9 @@ Todos viven en Parameter Store (ADR 0010) y se ajustan con datos reales sin camb
   la seguridad depende de credenciales que rotan a mano.
 - **Fallas sin alerta automática (ADR 0011):** depende de que el equipo revise la DLQ y los logs;
   si no lo hace en 14 días, se pierden los mensajes.
-- **Calidad de agrupación (ADR 0005):** depende de extraer bien marca y tamaño y de mantener un
-  diccionario de marcas; puede generar grupos duplicados.
+- **Calidad de agrupación (ADR 0005):** depende de extraer bien marca y tamaño y de mantener tres
+  diccionarios (marcas, términos genéricos y variantes); como se prioriza evitar falsos positivos,
+  un diccionario incompleto genera grupos duplicados del mismo producto, no grupos mezclados.
 - **Doble fuente de comercios:** los datos de `comercio` están en la base y su configuración de
   scraping en Parameter Store, enlazados por `slug`; pueden desincronizarse si se edita uno sin el
   otro. Cuando exista el módulo del Administrador, habrá que decidir una única fuente.

@@ -13,6 +13,7 @@ const {
 } = require('../../fixtures/hu01/productosVtex');
 const { prepararEscenario } = require('../../helpers/escenarioHu01');
 const { publicacionesDe, comercioPorSlug, columnasDe } = require('../../helpers/baseHu01');
+const { publicacionesConGrupo } = require('../../helpers/baseHu02');
 const { describirEjecucion } = require('../../helpers/scrapeLocal');
 const {
   exigirTablasHu01,
@@ -76,7 +77,8 @@ describe('[HU-01 B] captura de productos de un comercio', () => {
     expect(filas).toHaveLength(1);
     expect(filas[0]).toMatchObject({
       comercio_id: comercio.id,
-      grupo_id: null, // decisión 11
+      // Decisión 11 de HU-01 lo dejaba nulo "hasta HU-02"; desde HU-02 la agrupación lo asigna.
+      grupo_id: expect.anything(),
       nombre_original: 'Leche Gloria Entera Lata 400 g',
       marca: 'Gloria',
       categoria_origen: '/Lácteos/Leches/Leche Evaporada/',
@@ -87,6 +89,9 @@ describe('[HU-01 B] captura de productos de un comercio', () => {
     const captura = new Date(filas[0].fecha_captura).getTime();
     expect(captura).toBeGreaterThanOrEqual(inicio.getTime() - 1000);
     expect(captura).toBeLessThanOrEqual(fin.getTime() + 1000);
+    // El grupo existe: `grupo_id` apunta a una fila de `producto_grupo` (contrato HU-02, G).
+    const [conGrupo] = await publicacionesConGrupo(PLAZA_VEA);
+    expect(conGrupo.nombre_display).not.toBeNull();
   });
 
   test('[B1, correspondencia] brand vacío → marca nula', async () => {
