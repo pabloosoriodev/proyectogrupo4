@@ -1,7 +1,7 @@
 # Deploy Plan — Comparador de precios entre comercios/supermercados
 
 Fecha: 2026-11-26
-Estado: DISEÑADO — plan aprobado por el humano el 2026-11-26
+Estado: DISEÑADO — plan aprobado por el humano el 2026-11-26. **Enmendado el 2026-12-08** (CAMBIO-02: entorno `dev` en AWS; ver `docs/cambios/CAMBIO-02-entorno-dev-aws.md`)
 
 ## Resumen del proyecto
 
@@ -17,8 +17,7 @@ Estado: DISEÑADO — plan aprobado por el humano el 2026-11-26
   `samconfig.toml`, y en la plantilla ni RDS ni bucket ni CloudFront.
 - **No hay paquetes publicados** (npm u otros): todo lo desplegable es un servicio propio.
 
-Decisiones del humano (2026-11-26): **solo entorno `prod`**, **despliegue manual desde su
-máquina**, región **`us-east-1`**, **sin dominio propio** (URL de CloudFront).
+Decisiones del humano (2026-11-26): **despliegue manual desde su máquina**, **sin dominio propio** (URL de CloudFront). ~~Solo entorno `prod`~~: **reemplazado el 2026-12-08** por dos entornos en AWS, **`dev`** en **`us-east-2`** y **`prod`** en **`us-east-1`** (misma cuenta, stacks separados; ver "Entorno `dev`").
 
 ## Sistema de deployment propuesto
 
@@ -51,8 +50,7 @@ Se despliegan tres cosas, todas ligadas a un commit:
 | Infraestructura | Changeset de CloudFormation del stack `comparador-prod` | El mismo commit |
 | Web | Contenido de `web/dist` en el bucket de la web | Un archivo `version.json` con el SHA junto a `index.html` |
 
-Regla: **solo se despliega un commit de `main` con etiqueta `vX.Y.Z`**, nunca una rama de trabajo
-ni un árbol con cambios sin commit.
+Regla para **`prod`**: **solo se despliega un commit de `main` con etiqueta `vX.Y.Z`**, nunca una rama de trabajo ni un árbol con cambios sin commit. Para **`dev`** se admite una rama de trabajo y no hace falta etiqueta, pero sigue exigiéndose un árbol **sin cambios sin commit**.
 
 ### Config & Secrets
 
@@ -125,9 +123,9 @@ Supabase (TECH-DESIGN, riesgos).
 
 | Entorno | Dónde | Base |
 |---|---|---|
-| Desarrollo | Tu máquina (`dev:api`, `dev:web`, `scrape:local`) | `comparador_dev` local |
-| Pruebas | Tu máquina (`test`, `test:integration`) | `comparador_test` local |
-| **prod** | AWS `us-east-1`, stack `comparador-prod` | RDS |
+| Local | Tu máquina (`dev:api`, `dev:web`, `scrape:local`, `test`) | PostgreSQL local, opcional |
+| **dev** | AWS `us-east-2`, stack `comparador-dev` | RDS de `dev`: bases `comparador_dev` y `comparador_test` (las pruebas de integración corren contra ella) |
+| **prod** | AWS `us-east-1`, stack `comparador-prod` | RDS de `prod`, propia (se crea al desplegar `prod`) |
 
 - Entre entornos **solo cambian la configuración y los secretos, no el código**.
 - No hay staging: lo que en local está en verde (veredicto) es lo que se despliega.
@@ -136,7 +134,7 @@ Supabase (TECH-DESIGN, riesgos).
 
 **Release directo con changeset revisado.** La elección se justifica así:
 - es un MVP sin usuarios con sesión ni datos personales (PRD);
-- hay un solo entorno;
+- `dev` absorbe los errores antes de `prod`;
 - un corte breve de la web no tiene impacto grave.
 
 Canary y blue/green no compensan su costo aquí.
@@ -227,6 +225,34 @@ mantiene: la revisión de la DLQ y de los logs es manual.
 | Pérdida o borrado de RDS | `DeletionProtection` + backups automáticos de 7 días (restauración a un punto en el tiempo) + snapshot al borrar |
 
 **Incidente:** tú decides cada acción de recuperación. El plan solo las deja escritas.
+
+### Entorno `dev` (CAMBIO-02, 2026-12-08)
+
+Decisiones del humano:
+
+1. **Misma cuenta de AWS, stacks separados:** `comparador-dev` y `comparador-prod`.
+2. **Regiones distintas:** `dev` en `us-east-2`, `prod` en `us-east-1`, cada una con un **perfil de
+   AWS por entorno limitado a su región** (que `dev` no pueda tocar `prod`).
+3. **RDS propio por entorno.** El de `dev` entra en el free tier (750 h/mes, una sola instancia). El
+   de `prod` se crea cuando se despliegue `prod`, y **entonces** se decide si se paga (~15 USD/mes) o
+   se migra a Neon o Supabase (ADR-0002).
+4. **`dev` despliega solo API, scraping y RDS**, sin S3 ni CloudFront. La web se prueba en local con
+   `dev:web` apuntando a la API de `dev`.
+5. **Las pruebas de integración corren contra `comparador_test` dentro del RDS de `dev`**
+   (interpretación del LEAD de "nos vamos a la nube"; el humano puede corregirla). Esa base queda
+   expuesta a internet, como el resto del RDS (ADR-0003); usa credenciales de prueba.
+
+Condiciones previas, a cargo del humano (administrador de la cuenta), **antes** de cualquier
+despliegue de `dev`:
+
+- **VPC por defecto de `us-east-2`.** RDS la necesita y ADR-0003 no pide una VPC propia. En
+  `us-east-1` esta cuenta no tiene VPC por defecto (comprobado el 2026-12-08).
+- **Perfil de AWS de `dev`**: hoy `AGENT-DEVELOPER-DMC` solo puede consultar RDS en `us-east-1` y no
+  puede crear VPC, grupos de seguridad ni instancias. Hay que ampliarlo (CloudFormation, RDS, EC2
+  y VPC, SSM, IAM de los roles de las Lambdas) **limitado a `us-east-2`**.
+- La **alerta de AWS Budgets** del plan.
+
+Cada acción real en AWS sigue pidiéndose por separado, con la confirmación del humano.
 
 ## Autorizaciones pendientes
 
