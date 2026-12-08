@@ -1,14 +1,14 @@
 # CONTRATO — HU-03 Buscar productos
 
 **Tipo:** Feature
-**Versión:** v2
-**Estado:** Pendiente de aprobación (decisiones 3, 4 y 12 aprobadas el 2026-12-08; el humano revisa el resto)
+**Versión:** v3
+**Estado:** Aprobado (2026-12-08, humano)
 **Origen:** [`hus/HU-03-buscar-productos.md`](../hus/HU-03-buscar-productos.md)
 (PRD v1.2, CAMBIO-01) · Jira [KAN-3](https://grupo4aifirst.atlassian.net/browse/KAN-3)
 
 > Las líneas marcadas `DECISIÓN PROPUESTA` no vienen de la HU, del PRD, del TDD ni de un ADR.
-> Hasta que el humano las apruebe no son vinculantes: el TESTER y el DEV **no se invocan** con este
-> contrato mientras haya preguntas abiertas (ver "Preguntas abiertas para el humano").
+> El humano las aprobó todas el 2026-12-08 (la decisión 15 con el cambio de la v3: lista `marcas` en la
+> respuesta).
 
 ---
 
@@ -41,7 +41,7 @@ No entran: ADR-0004 y ADR-0005 (la agrupación ya la entrega HU-02; aquí solo s
 3. **La página `/buscar` de la web** (SPA React + Vite), que consume las dos rutas.
 4. **Las tablas `producto_grupo`, `publicacion`, `comercio` y `categoria`** de PostgreSQL, que el
    TESTER prepara con datos de prueba (por `INSERT`) para verificar la API.
-5. **`openapi.yaml`**: lo escribe el LEAD con los esquemas de HU-03 **al aprobarse este contrato**
+5. **`openapi.yaml`** (v0.2.0): lo escribe el LEAD con los esquemas de HU-03 al aprobarse este contrato
    (ADR-0007), y las respuestas se validan contra él.
 6. **`infra/template.yaml`**, verificada por revisión y `sam validate` (sin despliegue).
 
@@ -108,6 +108,7 @@ Respuesta de A y B: `200 application/json`.
     { "id": "130", "nombre": "Leche Gloria Entera Lata 400 g", "marca": "Gloria",
       "tamano": "400 g", "precioMin": 4.9, "cantidadComercios": 3 }
   ],
+  "marcas": ["Gloria"],
   "total": 1,
   "pagina": 1,
   "porPagina": 20
@@ -125,6 +126,7 @@ Respuesta de A y B: `200 application/json`.
 | D7 Tamaño | `tamano_valor` y `tamano_unidad` del grupo | Texto: valores menores que 1000 en `ml` o `g` tal cual; desde 1000 se convierte a `L` o `kg` (1500 ml → `"1.5 L"`, 1000 g → `"1 kg"`); `u` → `"6 u"`; `multiplo` mayor que 1 → `"6 x 330 ml"`; sin tamaño → `null` | `DECISIÓN PROPUESTA` #5; SPRINT0 DoD 19 |
 | D8 Marca | `marca_display` del grupo | Texto de la marca tal como la escribe el comercio (por ejemplo `"Gloria"`, `"Costeño"`); sin marca → `null` | `DECISIÓN PROPUESTA` #7 |
 | D9 Sin publicaciones activas | Un grupo sin ninguna publicación activa | No aparece en ningún resultado | Crit. 6 |
+| D10 Marcas disponibles (v3) | Búsqueda con varias marcas entre las coincidencias | `marcas` es una lista de textos con las marcas **de todas las coincidencias** (no solo de la página actual), sin repetir (sin distinguir mayúsculas ni tildes), sin nulas y en orden alfabético. Se calcula aplicando `q` y `categoria` pero **no** el filtro `marca`, así la lista no se acorta cuando el usuario elige una marca. Sin coincidencias: `[]` | Decisión 15 (v3) |
 
 ### E. Orden y paginación
 
@@ -198,7 +200,7 @@ el maquetado estático del Sprint 0. Cargar `/buscar` es público (sin login).
 | J6 Un resultado | La API devuelve 1 producto | `1 producto encontrado para «leche»` | `DECISIÓN PROPUESTA` #14 |
 | J7 Sin resultados | `productos` vacío | `No encontramos productos para «zzzzz». Prueba con otro nombre, marca o categoría.` y ninguna tarjeta | Crit. 7 |
 | J8 Filtros | Elijo una categoría o una marca | Se vuelve a llamar a `GET /v1/productos` con `categoria=` o `marca=` y el término actual, desde la página 1 | Crit. 3 y 4 |
-| J9 Marcas del selector | Hay resultados | `Marca` muestra `Todas` más las marcas distintas de los resultados cargados (orden alfabético, sin repetir ni nulas) | `DECISIÓN PROPUESTA` #15 |
+| J9 Marcas del selector | Hay resultados | `Marca` muestra `Todas` más las marcas de `marcas` de la respuesta (todas las coincidencias, no solo la página actual); al elegir una marca la lista no cambia | Decisión 15 (v3) |
 | J10 Paginación | `total` mayor que `porPagina` | Botones `Anterior` y `Siguiente` y el texto `Página <n> de <total de páginas>`; `Anterior` deshabilitado en la primera y `Siguiente` en la última | TDD HU-03 viñeta 4; `DECISIÓN PROPUESTA` #14 |
 | J11 Error | La API responde 5xx o no se puede conectar | `No pudimos cargar los resultados. Inténtalo de nuevo.` sin romper la página | TDD "Disponibilidad"; ADR-0008; `DECISIÓN PROPUESTA` #14 |
 | J12 URL | Una búsqueda hecha | La URL pasa a `/buscar?q=<término>&marca=&categoria=&page=` (solo los parámetros con valor) y abrir esa URL repite la búsqueda | `DECISIÓN PROPUESTA` #14 |
@@ -222,7 +224,7 @@ el maquetado estático del Sprint 0. Cargar `/buscar` es público (sin login).
 | Rutas | `GET /v1/productos`, `GET /v1/categorias` |
 | Parámetros de consulta | `q`, `marca`, `categoria`, `page` |
 | Campos de cada producto | `id`, `nombre`, `marca`, `tamano`, `precioMin`, `cantidadComercios` (`tamano` sin ñ; `DECISIÓN PROPUESTA` #5) |
-| Campos de la respuesta de búsqueda | `productos`, `total`, `pagina`, `porPagina` |
+| Campos de la respuesta de búsqueda | `productos`, `marcas`, `total`, `pagina`, `porPagina` |
 | Campos de cada categoría | `id`, `nombre` |
 | Cuerpo de error | `{ "message": "<texto>" }` |
 | Mensajes de la API | `El término de búsqueda debe tener entre 2 y 100 caracteres.`, `El parámetro page debe ser un entero mayor o igual que 1.`, `Servicio no disponible.` |
@@ -272,21 +274,21 @@ el maquetado estático del Sprint 0. Cargar `/buscar` es público (sin login).
 
 | # | Decisión | Por qué hace falta | Estado |
 |---|---|---|---|
-| 1 | El término se recorta; entre 2 y 100 caracteres; `%`, `_` y `'` se buscan literalmente | La HU fija "2 o más"; no dice el máximo ni el tratamiento de comodines | Pendiente |
-| 2 | `page` empieza en 1, entero ≥ 1; sin `page` = 1; inválida = 400; fuera de rango = 200 vacío | El TDD habla de página de 20 sin definir `page` | Pendiente |
+| 1 | El término se recorta; entre 2 y 100 caracteres; `%`, `_` y `'` se buscan literalmente | La HU fija "2 o más"; no dice el máximo ni el tratamiento de comodines | Aprobada (humano, 2026-12-08) |
+| 2 | `page` empieza en 1, entero ≥ 1; sin `page` = 1; inválida = 400; fuera de rango = 200 vacío | El TDD habla de página de 20 sin definir `page` | Aprobada (humano, 2026-12-08) |
 | 3 | Regla de coincidencia: el término normalizado está contenido en el nombre, la marca o la categoría, o la similitud de trigramas con el nombre es ≥ `UMBRAL_BUSQUEDA` | ADR-0006 dice "contiene o se parece", sin la regla exacta; la categoría como parte del término sale del PRD ("por nombre, marca o categoría") | Aprobada (humano, 2026-12-08) |
 | 4 | El término es obligatorio aunque haya filtros; no se navega por categoría sin término | El criterio 8 pide no ejecutar la búsqueda sin término | Aprobada (humano, 2026-12-08) |
-| 5 | Forma de la respuesta: objeto `{ productos, total, pagina, porPagina }`; `id` en texto; `tamano` sin ñ y como texto formateado (D7); `precioMin` número; categorías `{ id, nombre }` con `id` en texto | ADR-0007 dice "lista"; SPRINT0 DoD 18 pide un total ("12 productos encontrados") y ADR-0007 llama al campo `tamaño`; los `bigint` de PostgreSQL llegan como texto | Pendiente |
-| 6 | Los comercios inactivos no cuentan ni aportan precio | El PRD y el TDD no lo dicen | Pendiente |
-| 7 | `producto_grupo.marca_display` (texto) con la marca como la escribe el comercio | El grupo solo guarda `marca_normalizada` (sin tildes ni mayúsculas): `costeno` no es una marca para mostrar | Pendiente |
-| 8 | Orden: los que contienen el término primero; luego mayor similitud, menor `precioMin`, menor `id` | ADR-0006 pide "ordenada por similitud", sin desempates | Pendiente |
-| 9 | `GET /v1/categorias` devuelve solo las categorías con al menos un grupo con publicaciones activas, ordenadas por nombre | ADR-0007 no lo dice | Pendiente |
-| 10 | Errores 400 y 503 con cuerpo `{ "message": ... }` y los textos de "Nombres que no se negocian" | ADR-0007 no define errores | Pendiente |
-| 11 | Una función `ProductosFunction` atiende las dos rutas nuevas; `UMBRAL_BUSQUEDA` y `RESULTADOS_POR_PAGINA` en Parameter Store; concurrencia reservada con valor inicial 10 | El presupuesto de conexiones de DEPLOY-PLAN suma 14 y cada función con base usa 1 por instancia | Pendiente |
+| 5 | Forma de la respuesta: objeto `{ productos, total, pagina, porPagina }`; `id` en texto; `tamano` sin ñ y como texto formateado (D7); `precioMin` número; categorías `{ id, nombre }` con `id` en texto | ADR-0007 dice "lista"; SPRINT0 DoD 18 pide un total ("12 productos encontrados") y ADR-0007 llama al campo `tamaño`; los `bigint` de PostgreSQL llegan como texto | Aprobada (humano, 2026-12-08) |
+| 6 | Los comercios inactivos no cuentan ni aportan precio | El PRD y el TDD no lo dicen | Aprobada (humano, 2026-12-08) |
+| 7 | `producto_grupo.marca_display` (texto) con la marca como la escribe el comercio | El grupo solo guarda `marca_normalizada` (sin tildes ni mayúsculas): `costeno` no es una marca para mostrar | Aprobada (humano, 2026-12-08) |
+| 8 | Orden: los que contienen el término primero; luego mayor similitud, menor `precioMin`, menor `id` | ADR-0006 pide "ordenada por similitud", sin desempates | Aprobada (humano, 2026-12-08) |
+| 9 | `GET /v1/categorias` devuelve solo las categorías con al menos un grupo con publicaciones activas, ordenadas por nombre | ADR-0007 no lo dice | Aprobada (humano, 2026-12-08) |
+| 10 | Errores 400 y 503 con cuerpo `{ "message": ... }` y los textos de "Nombres que no se negocian" | ADR-0007 no define errores | Aprobada (humano, 2026-12-08) |
+| 11 | Una función `ProductosFunction` atiende las dos rutas nuevas; `UMBRAL_BUSQUEDA` y `RESULTADOS_POR_PAGINA` en Parameter Store; concurrencia reservada con valor inicial 10 | El presupuesto de conexiones de DEPLOY-PLAN suma 14 y cada función con base usa 1 por instancia | Aprobada (humano, 2026-12-08) |
 | 12 | La categoría de un grupo es el **primer nivel** de `categoria_origen` de la publicación que lo **crea** | TDD: "categoria_id" sin regla de origen; VTEX da un camino con varios niveles | Aprobada (humano, 2026-12-08) |
-| 13 | La migración completa `categoria_id` y `marca_display` de los grupos existentes con su publicación más antigua | Hay grupos creados por HU-02 sin esos datos | Pendiente |
-| 14 | Textos, estados y URL de la web (J1, J6, J10, J11, J12) | La HU no fija estos mensajes | Pendiente |
-| 15 | Las marcas del selector salen de los resultados cargados, sin endpoint nuevo | ADR-0007 solo define `/v1/categorias` | Pendiente |
+| 13 | La migración completa `categoria_id` y `marca_display` de los grupos existentes con su publicación más antigua | Hay grupos creados por HU-02 sin esos datos | Aprobada (humano, 2026-12-08) |
+| 14 | Textos, estados y URL de la web (J1, J6, J10, J11, J12) | La HU no fija estos mensajes | Aprobada (humano, 2026-12-08) |
+| 15 | **(v3)** La respuesta de búsqueda trae `marcas`: las marcas de todas las coincidencias (sin aplicar el filtro `marca`), sin endpoint nuevo. Reemplaza la propuesta de v1 (marcas de la página cargada) | Con 20 resultados por página, el selector solo vería las marcas de la página actual | Aprobada (humano, 2026-12-08) |
 
 ## Fuera del contrato (decide el DEV)
 
@@ -298,24 +300,14 @@ el maquetado estático del Sprint 0. Cargar `/buscar` es público (sin login).
 
 ## Preguntas abiertas para el humano
 
-Resueltas el 2026-12-08 (v2): la categoría de un grupo es el primer nivel de `categoria_origen` de la
-publicación que lo crea (decisión 12); el término coincide también con la categoría (decisión 3) y es
-obligatorio aunque haya filtros (decisión 4). El humano **revisa el resto**; pendientes:
+Ninguna para construir: el humano aprobó el contrato completo el 2026-12-08, con la decisión 15 cambiada
+a una lista `marcas` en la respuesta. Quedan **fuera de este contrato**, sin bloquear a TESTER ni DEV:
 
-1. **Forma de la respuesta y del campo `tamano` (decisión 5):** objeto `{ productos, total, pagina,
-   porPagina }`, `tamano` sin ñ y `id` como texto, que se aparta de lo que dice el ADR-0007 ("lista" y
-   `tamaño`). ¿Se aprueba y se actualiza el ADR?
-2. **Marca para mostrar (decisión 7):** columna nueva `producto_grupo.marca_display`, completada al crear
-   el grupo. ¿Se aprueba?
-3. **Comercios inactivos (decisión 6):** ¿no cuentan ni aportan precio?
-4. **Lambda y conexiones (decisión 11):** una función nueva con concurrencia reservada 10. Con eso el
-   total de conexiones de la aplicación sube de 14 a 24 de unas 80 de `db.t4g.micro` (NO VERIFICADO).
-   ¿Se acepta?
-5. **ADR-0006 y SPRINT0 (avisos):** ¿se actualizan ahora (ADR-0006: índice propio; SPRINT0: DoD 18–20
-   reemplazados) o al cerrar HU-03?
-6. **Aprobación de las decisiones propuestas 1, 2, 5 a 11 y 13 a 15**, o los cambios que correspondan.
-7. **Jira KAN-3:** si se aprueban las decisiones 4 y 14, conviene reflejarlas en los criterios de la
-   tarjeta.
+- Actualizar el ADR-0007 (campo `tamano`, objeto con paginación y `marcas`), el ADR-0006 (índice propio
+  de la búsqueda) y el `SPRINT0.md` (DoD 18–20 reemplazados) **al cerrar HU-03**.
+- Reflejar en Jira KAN-3 el término obligatorio y los textos de la web.
+- Las categorías de las tres webs usan árboles distintos: puede que el filtro de categoría deje fuera un
+  mismo producto de otro comercio (decisión 12).
 
 ## Changelog
 
@@ -323,3 +315,4 @@ obligatorio aunque haya filtros (decisión 4). El humano **revisa el resto**; pe
 |---|---|---|---|---|
 | v1 | 2026-12-08 | Versión inicial | Inicio de HU-03 (KAN-3) | — |
 | v2 | 2026-12-08 | Decisiones 3, 4 y 12 aprobadas (categoría = primer nivel de la publicación que crea el grupo; el término coincide con la categoría y es obligatorio); preguntas 1 a 3 resueltas | Respuestas del humano a la v1 | Humano (decisiones 3, 4 y 12); el resto en revisión |
+| v3 | 2026-12-08 | Aprobado. Decisión 15 cambiada: la respuesta de búsqueda trae `marcas` (caso D10, J9, nombres); decisiones 1, 2 y 5 a 14 aprobadas tal como estaban | Revisión del humano | Humano |
