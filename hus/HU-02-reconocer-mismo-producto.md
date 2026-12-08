@@ -22,3 +22,10 @@
    si no regular; PRD RN-7).
 7. **Producto nuevo:** Dado un producto que no supera el umbral con ningún grupo existente,
    entonces se crea un grupo nuevo.
+8. **No agrupa variantes distintas:** Dados "Coca Cola 1.5L" y "Coca Cola Zero 1.5L", o "Leche Gloria
+   Entera 1L" y "Leche Gloria Descremada 1L", entonces quedan como productos distintos, aunque
+   sus nombres sean muy parecidos. Y dados "Coca Cola Zero 1.5L" y "Gaseosa Coca-Cola Zero
+   1,5 L", entonces quedan agrupados.
+
+> Criterio 8 agregado el 2026-12-08 (enmienda del ADR-0005, decisión del humano). Sin cambio en los
+> criterios 1 a 7: el criterio 2 se cumple con las reglas de resto vacío del ADR-0005.
