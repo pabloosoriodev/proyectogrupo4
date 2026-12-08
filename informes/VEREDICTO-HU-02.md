@@ -86,13 +86,20 @@ al DEV.
 - El contenedor `comparador-pg-test` y el `.env` local (ignorado por git) quedan en la máquina del
   humano. Para detenerlo: `docker rm -f comparador-pg-test`.
 
+## Verificación con Node 22 (2026-12-08, posterior)
+
+Tras instalar Node 22.23.4 y SAM CLI 1.174.1, el control se repitió en un `git clone` limpio, fuera de
+OneDrive, de la rama que contiene este código (`feature/deploy-01-entrega-1`, que sale de esta rama):
+`npm ci`, `npm run lint`, `npm run build`, `sam validate --lint --template-file infra/template.yaml`
+("is a valid SAM Template") y **`npm run test:integration` 202/202** con **Node v22.23.4 / npm 10.9.9**,
+contra `comparador_test`. Queda cerrado el NO VERIFICADO de Node 22 y de `sam validate` de este
+veredicto. El despliegue real a AWS queda fuera de HU-02 (decisión 13 de HU-01).
+
 ## NO VERIFICADO para decisión humana
 
-1. **Node 22.23.4** (se usó v24.21.0).
-2. **`sam validate`** y despliegue (decisión 13 de HU-01).
-3. **R1 con fallo dentro de la transacción** (no hay forma de provocarlo desde la interfaz).
-4. **`down` ejecutado** (solo revisado).
-5. **Calidad con datos reales** (umbral 0.6) y webs reales.
+1. **R1 con fallo dentro de la transacción** (no hay forma de provocarlo desde la interfaz).
+2. **`down` ejecutado** (solo revisado).
+3. **Calidad con datos reales** (umbral 0.6) y webs reales.
 
 ## Para cerrar
 
