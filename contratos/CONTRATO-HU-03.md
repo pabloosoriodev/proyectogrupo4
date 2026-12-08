@@ -1,7 +1,7 @@
 # CONTRATO — HU-03 Buscar productos
 
 **Tipo:** Feature
-**Versión:** v3
+**Versión:** v3.1
 **Estado:** Aprobado (2026-12-08, humano)
 **Origen:** [`hus/HU-03-buscar-productos.md`](../hus/HU-03-buscar-productos.md)
 (PRD v1.2, CAMBIO-01) · Jira [KAN-3](https://grupo4aifirst.atlassian.net/browse/KAN-3)
@@ -83,7 +83,7 @@ término normalizado está **contenido** en el nombre del grupo (`nombre_display
 | B6 Por categoría en el término | Grupos de la categoría "Lácteos"; `q=lacteos` | Aparecen los productos de esa categoría | PRD (búsqueda por categoría); `DECISIÓN PROPUESTA` #3 |
 | B7 Tolerancia a errores | Un par de término y nombre con similitud intermedia (el TESTER la elige y la calcula con `pg_trgm`) | Con `UMBRAL_BUSQUEDA` por debajo de esa similitud el grupo aparece; por encima no | ADR-0006; TDD "Valores de configuración iniciales" |
 | B8 Sin coincidencias | `q=zzzzz` | **200** con `productos` vacío y `total` = 0 | Crit. 7; TDD HU-03 viñeta 6 |
-| B9 Caracteres especiales | `q=%25_%27` (`%`, `_` y `'`) | **200**, sin error; los caracteres se buscan literalmente y no actúan como comodines | `DECISIÓN PROPUESTA` #1 |
+| B9 Caracteres especiales | `q=%25_%27` (`%`, `_` y `'`) | **200**, sin error; los caracteres no actúan como comodines. Como los signos se normalizan a espacios, un término formado solo por signos no coincide con nada: `productos` vacío, `total` 0 y `marcas` `[]` (v3.1, decisión 16) | `DECISIÓN PROPUESTA` #1 |
 | B10 Sin autenticación | Petición sin ninguna cabecera de autorización | **200** | Crit. 1; TDD HU-03 viñeta 1 |
 
 ### C. Filtros (criterios 3 y 4)
@@ -288,6 +288,7 @@ el maquetado estático del Sprint 0. Cargar `/buscar` es público (sin login).
 | 12 | La categoría de un grupo es el **primer nivel** de `categoria_origen` de la publicación que lo **crea** | TDD: "categoria_id" sin regla de origen; VTEX da un camino con varios niveles | Aprobada (humano, 2026-12-08) |
 | 13 | La migración completa `categoria_id` y `marca_display` de los grupos existentes con su publicación más antigua | Hay grupos creados por HU-02 sin esos datos | Aprobada (humano, 2026-12-08) |
 | 14 | Textos, estados y URL de la web (J1, J6, J10, J11, J12) | La HU no fija estos mensajes | Aprobada (humano, 2026-12-08) |
+| 16 | **(v3.1) Aclaraciones del DEV y del TESTER, sin cambio de comportamiento:** (a) un término de solo signos responde 200 con lista vacía (B9); (b) `page=` vacío es 400, y `marca=` o `categoria=` vacíos o en blanco no filtran; (c) la similitud es `similarity(nombre normalizado, término normalizado)` de `pg_trgm` con `>=` `UMBRAL_BUSQUEDA`; (d) si la marca de un grupo se infirió del diccionario de HU-02, `marca_display` es nulo y la API devuelve `marca: null` (el grupo sí responde a la búsqueda y al filtro por marca, y no sale en `marcas`); (e) las categorías se ordenan por `nombre_normalizado` y luego `id`; (f) en la web, `Buscar` con otro término reinicia la marca y conserva la categoría, y `Anterior`/`Siguiente` conservan término y filtros | Preguntas del TESTER y decisiones de implementación del DEV (`TESTER-HU-03.md`, `DEV-HU-03.md`) | Aprobada (humano, 2026-12-08) |
 | 15 | **(v3)** La respuesta de búsqueda trae `marcas`: las marcas de todas las coincidencias (sin aplicar el filtro `marca`), sin endpoint nuevo. Reemplaza la propuesta de v1 (marcas de la página cargada) | Con 20 resultados por página, el selector solo vería las marcas de la página actual | Aprobada (humano, 2026-12-08) |
 
 ## Fuera del contrato (decide el DEV)
@@ -316,3 +317,4 @@ a una lista `marcas` en la respuesta. Quedan **fuera de este contrato**, sin blo
 | v1 | 2026-12-08 | Versión inicial | Inicio de HU-03 (KAN-3) | — |
 | v2 | 2026-12-08 | Decisiones 3, 4 y 12 aprobadas (categoría = primer nivel de la publicación que crea el grupo; el término coincide con la categoría y es obligatorio); preguntas 1 a 3 resueltas | Respuestas del humano a la v1 | Humano (decisiones 3, 4 y 12); el resto en revisión |
 | v3 | 2026-12-08 | Aprobado. Decisión 15 cambiada: la respuesta de búsqueda trae `marcas` (caso D10, J9, nombres); decisiones 1, 2 y 5 a 14 aprobadas tal como estaban | Revisión del humano | Humano |
+| v3.1 | 2026-12-08 | Aclaraciones del DEV y del TESTER (decisión 16): B9 con solo signos, `page=` y filtros vacíos, similitud `>=`, marca inferida nula, orden de categorías y comportamiento de la web | Entregas del DEV y del TESTER; veredicto de HU-03 | Humano |

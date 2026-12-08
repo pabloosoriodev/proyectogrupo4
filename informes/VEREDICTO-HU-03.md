@@ -1,7 +1,7 @@
 # Veredicto — HU-03 Buscar productos
 
 **Fecha:** 2026-12-08 · **LEAD** · **Rama:** `feature/hu-03-busqueda` (incluye HU-02 y DEPLOY-01 entregas 1 y 2, merge `6e2fbda`)
-**Spec:** `contratos/CONTRATO-HU-03.md` **v3** (aprobado por el humano el 2026-12-08) y `openapi.yaml` **0.2.0**
+**Spec:** `contratos/CONTRATO-HU-03.md` **v3.1** (aprobado por el humano el 2026-12-08; la v3.1 recoge las aclaraciones de abajo) y `openapi.yaml` **0.2.0**
 **Entregas:**
 - DEV `0603a99` — `informes/DEV-HU-03.md`
 - TESTER `a0e73ce` — `informes/TESTER-HU-03.md`
@@ -9,8 +9,8 @@
 ## Resultado
 
 **🟢 Cumple (vuelta 1).** Todos los casos de las secciones A a K están en verde, por prueba o por
-revisión. No hubo devoluciones. Quedan **dos aclaraciones del contrato** y las decisiones del DEV por
-aceptar por el humano, y lo que depende de AWS y de una web abierta en navegador queda NO VERIFICADO.
+revisión. No hubo devoluciones. Las aclaraciones del contrato y las decisiones del DEV **fueron aceptadas por el humano el 2026-12-08** (contrato v3.1,
+decisión 16). Lo que depende de AWS y de una web abierta en navegador queda NO VERIFICADO y fue aceptado por el humano.
 
 ## Cómo se verificó
 
@@ -82,15 +82,15 @@ El DEV no tocó `openapi.yaml` ni `tests/**`; el TESTER no tocó `openapi.yaml` 
 
 | # | Tema | Respuesta propuesta por el LEAD | Estado |
 |---|---|---|---|
-| 1 | **B9** `q=%25_%27` (solo signos, 3 caracteres) | **200** con `productos` vacío, `total` 0 y `marcas` `[]`: el término es válido (más de 2 caracteres), pero normalizado queda vacío y no coincide con nada. El DEV ya lo implementó así y la prueba lo acepta | Pendiente del humano |
+| 1 | **B9** `q=%25_%27` (solo signos, 3 caracteres) | **200** con `productos` vacío, `total` 0 y `marcas` `[]`: el término es válido (más de 2 caracteres), pero normalizado queda vacío y no coincide con nada. El DEV ya lo implementó así y la prueba lo acepta | Aceptada (humano, 2026-12-08) |
 | 2 | **I7** prueba sobre datos existentes | Verificada por el LEAD con una base descartable (ver arriba); no hace falta una prueba automática | Resuelta |
-| 3 | `page=` vacío | **400**, igual que `abc`. `marca=` o `categoria=` vacíos o en blanco **no** filtran | Pendiente del humano |
-| 4 | Similitud | `similarity(nombre normalizado, término normalizado)` de `pg_trgm`, con `>=` el umbral | Pendiente del humano |
-| 5 | Marca inferida del diccionario de HU-02 | `marca_display` nulo y `marca: null`; el grupo sí responde a la búsqueda y al filtro por marca y no sale en `marcas` | Pendiente del humano |
-| 6 | Orden de categorías | Por `nombre_normalizado` y luego `id` | Pendiente del humano |
-| 7 | Web | Al pulsar `Buscar` con otro término se reinicia la marca y se conserva la categoría; `Anterior` y `Siguiente` conservan término y filtros | Pendiente del humano |
+| 3 | `page=` vacío | **400**, igual que `abc`. `marca=` o `categoria=` vacíos o en blanco **no** filtran | Aceptada (humano, 2026-12-08) |
+| 4 | Similitud | `similarity(nombre normalizado, término normalizado)` de `pg_trgm`, con `>=` el umbral | Aceptada (humano, 2026-12-08) |
+| 5 | Marca inferida del diccionario de HU-02 | `marca_display` nulo y `marca: null`; el grupo sí responde a la búsqueda y al filtro por marca y no sale en `marcas` | Aceptada (humano, 2026-12-08) |
+| 6 | Orden de categorías | Por `nombre_normalizado` y luego `id` | Aceptada (humano, 2026-12-08) |
+| 7 | Web | Al pulsar `Buscar` con otro término se reinicia la marca y se conserva la categoría; `Anterior` y `Siguiente` conservan término y filtros | Aceptada (humano, 2026-12-08) |
 
-Si el humano las acepta, se registran en una **v3.1** del contrato (aclaraciones, sin cambio de comportamiento).
+Registradas en la **v3.1** del contrato (decisión 16).
 
 ## Observaciones (no son rojos del contrato)
 
@@ -104,7 +104,7 @@ Si el humano las acepta, se registran en una **v3.1** del contrato (aclaraciones
   agregaron al `.env` para no afectar las pruebas «sin definir».
 - **Migración:** aplicada solo en `comparador_test`; `comparador_dev` no la tiene.
 
-## NO VERIFICADO para decisión humana
+## NO VERIFICADO (aceptado por el humano el 2026-12-08)
 
 1. **La web en un navegador real** (solo con jest y jsdom).
 2. **Rendimiento (p95 < 1 s) y calidad con datos reales** de las tres webs.
@@ -114,5 +114,5 @@ Si el humano las acepta, se registran en una **v3.1** del contrato (aclaraciones
 
 ## Para cerrar
 
-HU-03 cumple el contrato. Para abrir el PR falta que el humano acepte las aclaraciones y los NO VERIFICADO. Las ramas
-están encadenadas: primero el PR de HU-02 (#6), luego DEPLOY-01 y por último HU-03. No se hizo push ni merge.
+HU-03 cumple el contrato y el humano aceptó las aclaraciones y los NO VERIFICADO. Las ramas están encadenadas: primero el PR
+de HU-02 (#6), luego DEPLOY-01 y por último HU-03. Nunca se hace merge ni push a `main`.
