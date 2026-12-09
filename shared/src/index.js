@@ -4,6 +4,7 @@ const db = require('./db');
 const credenciales = require('./credenciales');
 const busqueda = require('./busqueda');
 const texto = require('./texto');
+const precios = require('./precios');
 
 module.exports = {
   ...config,
@@ -12,4 +13,5 @@ module.exports = {
   ...credenciales,
   ...busqueda,
   ...texto,
+  ...precios,
 };

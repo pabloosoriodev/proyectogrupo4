@@ -18,10 +18,9 @@ export default function ProductCard({ producto }) {
       </p>
       <p className="product-card__price">{`Desde ${formatPrice(producto.precioMin)}`}</p>
       <p className="product-card__stores">{comercios}</p>
-      {/* Sin acción hasta HU-04: la comparación por comercio llega con esa historia. */}
-      <button type="button" className="button button--secondary">
+      <a className="button button--secondary" href={`/productos/${producto.id}`}>
         Comparar precios
-      </button>
+      </a>
     </article>
   );
 }

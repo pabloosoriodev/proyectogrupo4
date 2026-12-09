@@ -1,0 +1,112 @@
+# Veredicto — HU-04 Comparar precios de un producto entre comercios
+
+**Fecha:** 2026-12-09 · **LEAD** · **Rama:** `feature/hu-04-comparacion` (sale de `feature/hu-03-busqueda`, que incluye HU-02 y DEPLOY-01)
+**Spec:** `contratos/CONTRATO-HU-04.md` **v2** (aprobado por el humano el 2026-12-09) y `openapi.yaml` **0.3.0**
+**Entregas:**
+- DEV `c78aec8` — `informes/DEV-HU-04.md`
+- TESTER `e30c185` — `informes/TESTER-HU-04.md` (pruebas en `823ab4f`; vuelta 1 en `e30c185`)
+
+## Resultado
+
+**🟢 Cumple (vuelta 1 resuelta).** Todos los casos de las secciones A a H están en verde, por prueba o por revisión.
+La vuelta 1 fue al TESTER (formato y una prueba mal planteada); no hubo devolución al DEV. Quedan NO VERIFICADO lo que
+depende de AWS y de un navegador real, y las decisiones del DEV por aceptar por el humano.
+
+## Cómo se verificó
+
+Todo con **Node v22.23.4 / npm 10.9.9** (antepuesto solo a los comandos del LEAD) y **SAM CLI 1.174.1**, en la carpeta del
+proyecto, contra `comparador_test` (contenedor local `postgres:16`).
+
+| Comando | Resultado |
+|---|---|
+| `npm run lint` | código 0 |
+| `npm run test` | código 0 — 12 suites, **131 pasan y 1 omitida** (F3 de DEPLOY-01, solo corre con un Node fuera de `engines`) |
+| `npm run test:integration` | código 0 — 22 suites, **381/381** |
+| `sam validate --lint --template-file infra/template.yaml` | "is a valid SAM Template" |
+| `npm audit --omit=dev` | 0 vulnerabilidades |
+| Verificación independiente del LEAD con el handler real y datos sembrados (ver abajo) | coincide con el contrato |
+
+Total: **512 pruebas pasan** (131 unitarias y 381 de integración). El TESTER informa 513 con su recuento.
+
+## Matriz de trazabilidad (contrato v2 → evidencia)
+
+| Casos | Resultado | Evidencia |
+|---|---|---|
+| A1–A5 inexistente, `id` no numérico, sin precios activos, sin autenticación, otro método | 🟢 | `tests/integration/hu04/precios.test.js`; verificación del LEAD con `id` inexistente, `abc`, `1.5` y `99999999999999999999` (404) y `POST` (404 `Not Found`) |
+| B1–B10 forma, campos, precio para comparar, orden, empate, fecha, `actualizadoHoy`, enlace, datos del producto, inactivos | 🟢 | `precios.test.js`; el LEAD comprobó oferta 5.00 contra regular 7.00, orden 5 antes que 5.5, y comercio inactivo ausente |
+| C1–C4 un precio por comercio y empates | 🟢 | `precios.test.js`; el LEAD sembró dos publicaciones del mismo comercio (6.00 y oferta 5.00) y la respuesta trae **un** elemento con 5.00 |
+| B7 / E1 antigüedad y `HORAS_PRECIO_VIGENTE` | 🟢 | `precios.test.js`; el LEAD comprobó hace 23 h → `actualizadoHoy` verdadero y hace 30 h → falso |
+| D1–D5 base caída, solo lectura, CORS, contrato OpenAPI, scrapers fallando | 🟢 | `precios.test.js` (respuestas 200, 404 y 503 contra `openapi.yaml`) |
+| E2–E4 variable inválida, en AWS, sin valores fijos | 🟢 | `precios.test.js`, `tests/unit/hu04/plantilla.test.js`; `shared/src/precios.js:8-20`; `infra/template.yaml:316` y `:325` |
+| F1–F3 índice y migración | 🟢 | `db/migrations/1796900000000_publicacion-grupo-idx.js:8-17` (`CREATE INDEX CONCURRENTLY IF NOT EXISTS`; `down` con `DROP INDEX CONCURRENTLY`); en `comparador_test` existe `publicacion_grupo_id_idx` y `pgmigrations` registra `1796900000000_publicacion-grupo-idx` |
+| G1 botón `Comparar precios` → enlace | 🟢 | `tests/web/buscar.test.js` y `tests/web/producto.test.js` (reemplaza J13 de HU-03) |
+| G2–G15 página `/productos/<id>` | 🟢 | `tests/web/producto.test.js` (cargando, encabezado, filas, oferta con `<del>`, más barato, empate, fecha en hora del Perú, no actualizado, enlace seguro, un comercio, no encontrado, error, enlace directo, moneda) |
+| G16 una sola llamada | 🟢 | `tests/web/producto.test.js` [G16], ahora montando sin `StrictMode` (como el build real) |
+| H1–H4 ruta, credencial, plantilla y servidor local | 🟢 | `infra/template.yaml:343` (`Path: /v1/productos/{id}/precios`), `:316` y `:325`; `sam validate`; `tests/unit/hu04/plantilla.test.js` |
+
+## Verificación independiente del LEAD
+
+Se sembró en `comparador_test` un producto con tres comercios (uno inactivo) y se llamó al handler real
+(`api/src/handlers/catalogo.js`) con la credencial de la API. Todos los datos sembrados se borraron al terminar.
+
+| Situación | Resultado |
+|---|---|
+| Comercio A con dos publicaciones del mismo producto (6.00 sin oferta, hace 1 h; y 7.00 con oferta 5.00, hace 30 h) | un solo elemento de A con `precioComparacion` 5, `precioRegular` 7, `precioOferta` 5 y `actualizadoHoy` falso |
+| Comercio B con 5.50 hace 23 h | `precioComparacion` 5.5 y `actualizadoHoy` verdadero |
+| Comercio inactivo con 1.00 | no aparece (`precios` trae 2 elementos) |
+| Orden | A (5) antes que B (5.5) |
+| `producto` | `{ id, nombre, marca: "Gloria", tamano: "1 L" }` |
+| `id` = `999999999`, `abc`, `1.5`, `99999999999999999999` | **404** `{ "message": "Producto no encontrado." }` |
+| `POST` a la misma ruta | **404** `{ "message": "Not Found" }` |
+
+## Propiedad de rutas
+
+Se revisó `git log 1f7b8b8..HEAD --name-status`:
+
+| Commit | Prefijo | Archivos | Resultado |
+|---|---|---|---|
+| `c78aec8` | `[DEV]` | `.env.example`, `api/**`, `db/migrations/**`, `infra/template.yaml`, `shared/**`, `web/**`, `informes/DEV-HU-04.md` | 🟢 rutas del DEV |
+| `823ab4f`, `e30c185` | `[TESTER]` | `tests/**` e `informes/TESTER-HU-04.md` | 🟢 rutas del TESTER |
+
+El DEV no tocó `openapi.yaml` ni `tests/**`; el TESTER no tocó `openapi.yaml` ni las rutas del DEV. Sin hallazgos.
+
+## Devoluciones (vuelta 1, al TESTER, resuelta en `e30c185`)
+
+1. **Formato:** `tests/helpers/esquemaOpenapi.js` no cumplía Prettier y `npm run lint` fallaba. Corregido.
+2. **G16:** la prueba montaba la página con `web/src/main.jsx`, que usa `StrictMode`; con el build de desarrollo React ejecuta
+   los efectos dos veces a propósito y se veían dos llamadas. El código del DEV limpia bien al desmontar y en producción no se
+   duplica. La spec habla del comportamiento real, así que la prueba exigía algo que la spec no dice. Corregida montando la
+   página sin `StrictMode` solo para ese caso (`jest.doMock('react', …)`), **conservando todas las aserciones** (una llamada a
+   `/precios` y ninguna a `/v1/productos` ni a `/v1/categorias`).
+3. **Pregunta 2 del TESTER** (`id` fuera de `bigint`): es un número que no corresponde a ningún producto → 404 «Producto no
+   encontrado.». El TESTER agregó la prueba y el LEAD lo comprobó con `99999999999999999999`.
+
+No hubo devolución al DEV.
+
+## Decisiones del DEV que el contrato no fijaba (revisar por el humano)
+
+- **Antigüedad:** con exactamente `HORAS_PRECIO_VIGENTE` horas, `actualizadoHoy` es verdadero (coherente con «más de 24 horas»).
+- **`id` de más de 18 dígitos:** responde 404 sin consultar la base (no cabe en un `bigint`).
+- **Orden por comercio con empate de precio:** por el nombre normalizado y, con otro empate, por el id del comercio.
+- **Insignia «Más barato»:** se destacan todas las filas iguales al mínimo, salvo que haya una sola fila.
+- **Clave de cada fila de la web:** el nombre del comercio (la API da un elemento por comercio).
+
+## Observaciones (no son rojos del contrato)
+
+- **TLS a RDS:** sigue sin resolverse (entrega 3 de DEPLOY-01) y también afecta a esta función.
+- **`.env` local:** para correr `npm run dev:api` a mano hacen falta `UMBRAL_BUSQUEDA=0.3`, `RESULTADOS_POR_PAGINA=20` y
+  `HORAS_PRECIO_VIGENTE=24`. No se agregaron para no afectar las pruebas «sin definir».
+- **Orden de los PRs:** el de HU-03 (#9) debe aceptarse antes que el de HU-04, que sale de su rama.
+
+## NO VERIFICADO (para decisión humana)
+
+1. **La página en un navegador real** (solo jest y jsdom).
+2. **Rendimiento (p95 < 1 s) y calidad con datos reales** de las tres webs.
+3. **Todo lo que depende de AWS:** la función con la ruta nueva desplegada y la lectura real del parámetro `HORAS_PRECIO_VIGENTE`.
+4. **`down` de la migración del índice** (solo revisado).
+
+## Para cerrar
+
+HU-04 cumple el contrato. Para abrir el PR falta que el humano acepte los NO VERIFICADO y las decisiones del DEV. Al cerrar HU-04
+quedan pendientes: actualizar el ADR-0007 (`precioRegular`, `precioOferta`, `precioComparacion` y objeto `{ producto, precios }`)
+y el TECH-DESIGN (que dice `precio`), y reflejar los criterios en Jira KAN-4. No se hizo push ni merge.

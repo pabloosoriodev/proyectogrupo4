@@ -2,6 +2,7 @@
 // productos agrupados por nombre, marca o categoría. Solo ejecuta SELECT.
 const shared = require('@proyectogrupo4/shared');
 const { MENSAJE_SERVICIO_NO_DISPONIBLE, crearRespondedor, getPool } = require('../respuestas');
+const { formatearTamano } = require('../tamano');
 
 const MENSAJE_TERMINO = 'El término de búsqueda debe tener entre 2 y 100 caracteres.';
 const MENSAJE_PAGINA = 'El parámetro page debe ser un entero mayor o igual que 1.';
@@ -74,25 +75,6 @@ const BUSCAR = `
       ) t
     ) AS productos
 `;
-
-const redondear = (numero) => Math.round(numero * 1000) / 1000;
-
-// D7: 1500 ml -> "1.5 L", 1000 g -> "1 kg", 6 u -> "6 u", multipaquete -> "6 x 330 ml".
-function formatearTamano({ tamano_valor: valor, tamano_unidad: unidad, multiplo }) {
-  if (valor === null || unidad === null) {
-    return null;
-  }
-  const cantidad = Number(valor);
-  let texto;
-  if (unidad === 'ml' && cantidad >= 1000) {
-    texto = `${redondear(cantidad / 1000)} L`;
-  } else if (unidad === 'g' && cantidad >= 1000) {
-    texto = `${redondear(cantidad / 1000)} kg`;
-  } else {
-    texto = `${redondear(cantidad)} ${unidad}`;
-  }
-  return multiplo > 1 ? `${multiplo} x ${texto}` : texto;
-}
 
 function aProducto(fila) {
   return {

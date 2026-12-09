@@ -115,9 +115,22 @@ describe('[HU-03 K] plantilla', () => {
 
     const legibles = rutasSsmLegibles(recurso, plantilla);
 
-    expect([...new Set(legibles)].sort()).toEqual(
-      [PARAMETROS_SSM.umbral, PARAMETROS_SSM.porPagina, PARAMETROS_SSM.credencialesApi].sort(),
+    // HU-04 agrega `/comparador/${Entorno}/HORAS_PRECIO_VIGENTE` a la misma función.
+    const permitidos = [
+      PARAMETROS_SSM.umbral,
+      PARAMETROS_SSM.porPagina,
+      PARAMETROS_SSM.credencialesApi,
+      '/comparador/${Entorno}/HORAS_PRECIO_VIGENTE',
+    ];
+    const unicos = [...new Set(legibles)];
+    expect(unicos).toEqual(
+      expect.arrayContaining([
+        PARAMETROS_SSM.umbral,
+        PARAMETROS_SSM.porPagina,
+        PARAMETROS_SSM.credencialesApi,
+      ]),
     );
+    expect(unicos.filter((ruta) => !permitidos.includes(ruta))).toEqual([]);
     const variables = Object.values(entornoDe(recurso, plantilla)).map(comoTexto);
     expect(variables).toContain(PARAMETROS_SSM.umbral);
     expect(variables).toContain(PARAMETROS_SSM.porPagina);
