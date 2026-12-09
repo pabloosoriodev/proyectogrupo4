@@ -2,7 +2,7 @@
 
 ## Estado
 
-Aceptado — modificado el 2026-11-10 por CAMBIO-01 (PRD v1.2)
+Aceptado — modificado el 2026-11-10 por CAMBIO-01 (PRD v1.2) y el 2026-12-09 por HU-03 y HU-04
 
 ## Contexto
 
@@ -18,12 +18,21 @@ La API es **REST/JSON de solo lectura**, versionada bajo `/v1`, expuesta con API
 Su contrato vive en **`openapi.yaml`** en el repositorio y se escribe **antes** de implementar.
 Endpoints del MVP:
 
-- `GET /v1/productos?q=&marca=&categoria=&page=` → lista de productos agrupados
-  `{ id, nombre, marca, tamaño, precioMin, cantidadComercios }`.
-- `GET /v1/productos/{id}/precios` → precios por comercio ordenados de menor a mayor
-  `{ comercio, precioRegular, precioOferta, url, fechaCaptura, actualizadoHoy }`, ordenados por
-  precio para comparar (PRD RN-7). Precios en soles.
-- `GET /v1/categorias` → `{ id, nombre }`.
+- `GET /v1/productos?q=&marca=&categoria=&page=` → productos agrupados, con paginación:
+  `{ productos: [{ id, nombre, marca, tamano, precioMin, cantidadComercios }], marcas, total, pagina,
+  porPagina }`. El término `q` es obligatorio (2 a 100 caracteres). `id` es texto; `tamano` va sin ñ y
+  ya formateado (`"1.5 L"`, `"400 g"`, `"6 x 330 ml"`; nulo si no hay); `precioMin` es un número en
+  soles; `marcas` lista las marcas de todas las coincidencias (sin aplicar el filtro `marca`) para el
+  selector de la web.
+- `GET /v1/productos/{id}/precios` → un elemento por comercio activo, ordenado de menor a mayor precio
+  para comparar (PRD RN-7): `{ producto: { id, nombre, marca, tamano }, precios: [{ comercio,
+  precioRegular, precioOferta, precioComparacion, url, fechaCaptura, actualizadoHoy }] }`. Si un
+  comercio tiene varias publicaciones del mismo producto, se usa la de menor precio para comparar.
+  `actualizadoHoy` es falso cuando el precio supera `HORAS_PRECIO_VIGENTE` (24 horas). Un `id`
+  inexistente, no numérico o sin precios activos responde 404. Precios en soles.
+- `GET /v1/categorias` → `[{ id, nombre }]`, solo las categorías con productos con publicaciones activas.
+- Errores: cuerpo `{ "message": ... }` (400 por entrada inválida, 404 por producto inexistente, 503 si la
+  base de datos no responde).
 
 El dueño del contrato es el equipo de construcción vía el LEAD; cualquier cambio pasa primero
 por `openapi.yaml`.
@@ -52,3 +61,5 @@ por `openapi.yaml`.
 | Fecha | Cambio | Decidido por |
 |---|---|---|
 | 2026-11-10 | Precios por comercio con `precioRegular` y `precioOferta`, ordenados por precio para comparar, en soles (CAMBIO-01) | Humano (pabloosoriodev) |
+| 2026-12-08 | HU-03: la búsqueda devuelve un objeto con paginación y `marcas` (no una lista), `tamano` sin ñ, `id` en texto, errores `{ "message": ... }` y categorías solo con productos activos. Contrato en `openapi.yaml` 0.2.0 y `contratos/CONTRATO-HU-03.md` | Humano |
+| 2026-12-09 | HU-04: los precios van dentro de `{ producto, precios }`, con `precioComparacion`, un precio por comercio, `actualizadoHoy` configurable (`HORAS_PRECIO_VIGENTE`) y 404 para un producto inexistente. Contrato en `openapi.yaml` 0.3.0 y `contratos/CONTRATO-HU-04.md` | Humano |
