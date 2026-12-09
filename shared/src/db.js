@@ -1,7 +1,9 @@
-// Conexión a PostgreSQL (ADR-0002). SSL según DB_SSL (ADR-0003, parte Sprint 0).
+// Conexión a PostgreSQL (ADR-0002). SSL según DB_SSL, verificando el certificado del servidor
+// (ADR-0003; DEPLOY-01, sección I). Todos los clientes pasan por buildConnectionConfig (caso I7).
 const { Client, Pool } = require('pg');
 const { getDbConfig } = require('./config');
 const logger = require('./logger');
+const { buildSslOptions } = require('./tls');
 
 // Una conexión por instancia de Lambda: sin RDS Proxy, evita agotar las conexiones (ADR-0002).
 const MAX_CONNECTIONS_PER_INSTANCE = 1;
@@ -13,7 +15,7 @@ function buildConnectionConfig(dbConfig = getDbConfig()) {
     database: dbConfig.database,
     user: dbConfig.user,
     password: dbConfig.password,
-    ssl: dbConfig.ssl ? true : false,
+    ssl: buildSslOptions(dbConfig),
     connectionTimeoutMillis: dbConfig.connectTimeoutMs,
     query_timeout: dbConfig.connectTimeoutMs,
   };
