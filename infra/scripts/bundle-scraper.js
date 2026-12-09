@@ -8,6 +8,8 @@ const esbuild = require('esbuild');
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
 const HANDLERS_DIR = path.join(ROOT_DIR, 'scraper', 'src', 'handlers');
 const OUT_DIR = path.join(ROOT_DIR, 'infra', 'dist', 'scraper');
+// Bundle de CA de RDS: el código empaquetado lo busca junto a sí (DEPLOY-01, casos I2 e I8).
+const RDS_CA_BUNDLE = path.join(ROOT_DIR, 'infra', 'certs', 'rds-global-bundle.pem');
 
 const FUNCTION_MANIFEST = {
   name: 'scraper-functions',
@@ -31,6 +33,7 @@ async function main() {
       external: ['pg-native', '@aws-sdk/*'],
       logLevel: 'warning',
     });
+    await fs.copyFile(RDS_CA_BUNDLE, path.join(OUT_DIR, path.basename(RDS_CA_BUNDLE)));
     await fs.writeFile(
       path.join(OUT_DIR, 'package.json'),
       `${JSON.stringify(FUNCTION_MANIFEST, null, 2)}\n`,
