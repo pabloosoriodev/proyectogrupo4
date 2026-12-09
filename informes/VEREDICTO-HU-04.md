@@ -161,3 +161,20 @@ Jira KAN-4 (sin conexión con Jira en la sesión) y la aceptación final del hum
 HU-04 cumple el contrato. Para abrir el PR falta que el humano acepte los NO VERIFICADO y las decisiones del DEV. Al cerrar HU-04
 quedan pendientes: actualizar el ADR-0007 (`precioRegular`, `precioOferta`, `precioComparacion` y objeto `{ producto, precios }`)
 y el TECH-DESIGN (que dice `precio`), y reflejar los criterios en Jira KAN-4. No se hizo push ni merge.
+
+## Aceptación del humano (2026-12-09)
+
+- **Las 5 decisiones del DEV** quedan aceptadas tal como están en "Decisiones del DEV que el contrato no
+  fijaba".
+- **Los 4 NO VERIFICADO quedan aceptados.** Antes de aceptarlos, el LEAD verificó el 2026-12-09, en un
+  clon limpio de `main` `b8444a6`, lo siguiente:
+  - integración **381/381**, con la migración del índice aplicada y el índice válido en
+    `comparador_test` y `comparador_dev`;
+  - la API corriendo con datos reales de `comparador_dev` y el usuario `comparador_api`, que solo lee:
+    precios ordenados por precio para comparar, oferta tomada en cuenta, `actualizadoHoy` falso en
+    precios del 25-nov y 404 para un id inexistente.
+- **ADR-0007 y TECH-DESIGN** ya están al día en `main` desde el PR #12.
+- **Queda abierto, fuera de HU-04, el riesgo de calidad heredado de HU-02.** Con datos reales, la
+  comparación muestra grupos que mezclan productos distintos. Por ejemplo, el grupo 612 se llama
+  "Torta Tres Leches 10 Porciones" y su precio de S/ 24.90 enlaza a la torta de 6 porciones. Se trata
+  en una versión nueva del contrato de HU-02.
