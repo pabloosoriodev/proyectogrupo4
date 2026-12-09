@@ -19,3 +19,6 @@ tests/e2e/test-results/
 
 # Claude Code: junction local a .agents/skills (crear con: mklink /J .claude\skills .agents\skills)
 .claude/skills/
+
+# IDE (JetBrains)
+.idea/
