@@ -5,6 +5,8 @@ package-lock.json
 infra/dist/
 web/dist/
 coverage/
+tests/e2e/playwright-report/
+tests/e2e/test-results/
 
 # Documentación y configuración del LEAD/humano: no es código, no la formatea el lint
 *.md
