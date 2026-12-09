@@ -1,9 +1,8 @@
 # CONTRATO — HU-02 Reconocer el mismo producto por nombre similar
 
 **Tipo:** Feature
-**Versión:** v5 (borrador)
-**Estado:** v4 aprobada (2026-12-08, humano). **v5:** decisiones 28 a 31 aprobadas (2026-12-09,
-humano); **faltan** las preguntas abiertas 1 y 2
+**Versión:** v5
+**Estado:** Aprobado (v5: 2026-12-09, humano; decisiones 28 a 33)
 **Origen:** [`hus/HU-02-reconocer-mismo-producto.md`](../hus/HU-02-reconocer-mismo-producto.md)
 (PRD v1.2, CAMBIO-01) · Jira [KAN-2](https://grupo4aifirst.atlassian.net/browse/KAN-2)
 
@@ -202,6 +201,28 @@ Todos los casos usan dos comercios distintos, la misma marca y la sección D con
 | S12 El umbral sigue mandando | Los productos de S6 con `UMBRAL_SIMILITUD` = 0.9 (similitud 0.80) | **Distinto** `grupo_id` (criterio 5) | Crit. 5; caso U1 |
 | S13 Multipaquetes de distinta cantidad | "Tripack Leche Entera UHT Gloria Caja 946ml" y "Sixpack Leche Entera UHT Gloria Caja 946ml" | **Distinto** `grupo_id` (`multiplo` = 3 y 6). Un multipaquete de distinta cantidad es otro producto, con otro precio | Decisión 12 (caso G11); #29; humano 2026-12-09 |
 
+### RG. Reagrupar lo que ya existe (v5; decisión 32)
+
+La decisión 7 se mantiene para `scrape:local`: una publicación que ya tiene grupo no cambia al
+repetir el scraping. Para aplicar la regla v5 a los datos que ya existen hay un **comando aparte**
+que se ejecuta a mano.
+
+**Entrada:** `npm run db:reagrupar`, con las mismas variables de base de datos que `db:migrate`, el
+mismo JSON de `COMERCIOS_CONFIG_PATH` (diccionarios y `palabrasVacias`) y `UMBRAL_SIMILITUD`.
+
+| Caso | Entrada | Salida esperada | Origen |
+|---|---|---|---|
+| RG1 Rehace los grupos | Una base con publicaciones agrupadas con la regla v4: por ejemplo, la torta de 6 y de 10 porciones (S1) y las latas de atún con corvina y sola (S2) en un mismo grupo | Código 0. Al terminar, **todas** las publicaciones tienen `grupo_id` no nulo, y dos publicaciones comparten grupo solo si cumplen el algoritmo v5 (secciones G, V, E y S). En el ejemplo quedan 4 grupos distintos | Decisión 32 |
+| RG2 Mismo resultado que desde cero | La misma base de RG1 | Las publicaciones quedan repartidas **igual** que si se hubieran agrupado desde cero con la regla v5: mismos conjuntos de publicaciones por grupo. Los `id` de los grupos pueden cambiar (el humano lo aceptó) | Decisión 32 |
+| RG3 Sin grupos vacíos | Después de RG1 | Ningún `producto_grupo` queda sin publicaciones | Decisión 32 |
+| RG4 Solo cambia el grupo | Después de RG1 | Ninguna otra columna de `publicacion` cambia (precios, `fecha_captura`, `url`, `nombre_original`, `nombre_normalizado`, `comercio_id`) | Decisión 32; HU-01 |
+| RG5 Repetible | Ejecutar `npm run db:reagrupar` dos veces seguidas | La segunda vez el reparto en grupos no cambia y no se crean grupos nuevos | Decisión 32 |
+| RG6 Sin bloqueos | Revisión del comando | No toma bloqueos de tabla completa (`LOCK TABLE`, `TRUNCATE`, cambios de esquema). Trabaja por comercio, en transacciones cortas, y mientras corre la API sigue respondiendo | `CLAUDE.md` §5 y §9 |
+| RG7 Falla a la mitad | La conexión se corta mientras se reagrupa un comercio | Código ≠ 0 y un log `error`. Lo que ese comercio estaba cambiando se deshace (ninguna publicación queda con `grupo_id` nulo). Al ejecutar otra vez, termina como en RG1 | Decisión 6 aplicada al comando |
+| RG8 Configuración inválida | Falta `UMBRAL_SIMILITUD` o un diccionario es inválido (U4, D3, D5, M6) | Código ≠ 0 y un log `error` que nombra la variable o la clave. **La base no cambia** | Patrón de U4 y D3 |
+| RG9 Log final | Ejecución correcta | Un log `info` `"Reagrupación terminada"` con `publicacionesReagrupadas` (cuántas cambiaron de grupo), `gruposCreados` y `gruposEliminados` | Decisión 32 |
+| RG10 Nunca automático | `infra/` y la plantilla SAM | El comando no forma parte del build, del despliegue ni de ninguna Lambda. En un entorno de AWS lo ejecuta una persona, con confirmación del humano (`CLAUDE.md` §11) | `CLAUDE.md` §8 y §11 |
+
 ### U. Umbral configurable (criterio 5)
 
 | Caso | Entrada | Salida esperada | Origen |
@@ -320,6 +341,8 @@ mensaje `"Actualización diaria terminada"`). HU-02 solo **agrega**:
 | Extensión | `pg_trgm` |
 | Variable | `UMBRAL_SIMILITUD` (valor inicial `0.6`) |
 | Mensaje de log | `"Agrupación terminada"` con `comercio`, `gruposCreados`, `publicacionesAgrupadas` |
+| Comando (v5) | `npm run db:reagrupar` (decisión 32) |
+| Mensaje de log (v5) | `"Reagrupación terminada"` con `publicacionesReagrupadas`, `gruposCreados`, `gruposEliminados` |
 
 ## Rutas de cada rol
 
@@ -379,6 +402,8 @@ mensaje `"Actualización diaria terminada"`). HU-02 solo **agrega**:
 | 29 | Multipaquete escrito con una palabra: `twopack` = 2, `tripack` = 3, `fourpack` = 4, `sixpack` = 6. También cuenta `paquete N` junto a un tamaño por unidad. El número va a `multiplo`, igual que en la decisión 17 | Con datos reales, "Sixpack Leche Gloria 390g" quedó en el mismo grupo que la lata suelta | Aprobada (humano, 2026-12-09): cada palabra es una cantidad distinta y, por tanto, otro producto (caso S13) |
 | 30 | Un **envase** (`presentacion`) que está en un solo producto **no** lo hace distinto, y no cuenta en el resto. Dos envases distintos (lata contra botella) sí lo hacen distinto. Ajusta la decisión 24 solo para esta dimensión | Los comercios suelen omitir el envase: "Arroz Superior Paisana Bolsa 5kg" contra "Arroz Superior Paisana 5kg" | Aprobada (humano, 2026-12-09) |
 | 31 | Clave opcional `palabrasVacias` (lista de textos) en el JSON de comercios, con el valor inicial de la sección D. Si es inválida, es un error de configuración. "sin" **no** es palabra vacía | La regla 28 necesita ignorar "de", "con", "y"…, y `CLAUDE.md` prohíbe escribir listas de configuración en el código | Aprobada (humano, 2026-12-09) |
+| 32 | Comando `npm run db:reagrupar` que rehace los grupos existentes con la regla v5, sin bloquear tablas (sección RG). Los `id` de algunos grupos pueden cambiar | Pregunta 1 de la v5: la decisión 7 deja fijos los grupos ya formados | Aprobada (humano, 2026-12-09, opción a) |
+| 33 | Se acepta que la regla v5 deje separados algunos productos iguales escritos distinto ("atún en aceite" y "en aceite vegetal"). Se corrigen agregando la palabra a `terminosGenericos` o `palabrasVacias`, sin cambiar código | Pregunta 2 de la v5 | Aprobada (humano, 2026-12-09) |
 
 ### Decisiones del humano (respuestas a la v1)
 
@@ -404,7 +429,7 @@ mensaje `"Actualización diaria terminada"`). HU-02 solo **agrega**:
 ## Preguntas abiertas para el humano
 
 
-**Abiertas en la v5 (bloquean la construcción):**
+**Respondidas en la v5 (2026-12-09):** pregunta 1 → opción (a), decisión 32; pregunta 2 → aceptada, decisión 33.
 
 1. **¿Qué pasa con los grupos que ya existen?** La decisión 7 dice que una publicación conserva su
    `grupo_id` para siempre, así que los grupos mal formados de `comparador_dev`, y de producción
@@ -446,4 +471,4 @@ sin bloquear a TESTER ni DEV:
 | v2 (rev.) | 2026-12-08 | El ADR-0005 se mantiene: se compara el resto del nombre (decisión 20, reemplaza a la 11). G1 queda bloqueado (pregunta 1) | Decisión del humano | Humano |
 | v3 | 2026-12-08 | Estrategia híbrida del ADR-0005 enmendado: algoritmo en 7 pasos, claves duras con `multiplo` y variantes, secciones V, E y D, G1 desbloqueado, índices y columnas ajustados, decisión 20 reemplazada, decisiones propuestas 21–25 | Decisión del humano (enmienda del ADR-0005, resolución del conflicto con el criterio 2) | Humano (decisión 20 y propuestas 1–10, 17, 18 y 21–25) |
 | v4 | 2026-12-08 | R7: qué cuenta `publicacionesAgrupadas` y `gruposCreados`; G6 sin orden fijo de comercios; decisiones 26 y 27 | Preguntas 2 y 3 del TESTER (informe `TESTER-HU-02.md`) | Humano |
-| v5 (borrador) | 2026-12-09 | Regla de palabras y números iguales (sección S, decisión 28), multipaquetes escritos con una palabra (decisión 29), envase presente en uno solo (decisión 30), `palabrasVacias` (decisión 31) y preguntas 1 y 2 | Calidad con datos reales: grupos mezclados en `comparador_dev` (612, 1079, 67) y la comparación de HU-04 los muestra como un mismo producto | Pendiente (humano) |
+| v5 | 2026-12-09 | Regla de palabras y números iguales (sección S, decisión 28), multipaquetes escritos con una palabra (decisión 29), envase presente en uno solo (decisión 30), `palabrasVacias` (decisión 31), comando `db:reagrupar` (sección RG, decisión 32) y falsos negativos aceptados (decisión 33) | Calidad con datos reales: grupos mezclados en `comparador_dev` (612, 1079, 67) y la comparación de HU-04 los muestra como un mismo producto | Humano (2026-12-09) |
