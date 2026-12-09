@@ -279,7 +279,7 @@ fallan):
 | # | Gate | Estado al 2026-12-09 | Responsable |
 |---|---|---|---|
 | G-A | Entrega 3 de DEPLOY-01 (TLS a RDS con verificación del certificado) fusionada en `main`. Sin ella la conexión real a RDS falla | Pendiente: rama `feature/deploy-01-entrega-3` (veredicto verde 401/401) sin PR | Humano: PR y merge |
-| G-B | `sam` instalado y `sam --version` responde | Pendiente: no está en la máquina | Humano |
+| G-B | `sam` instalado y `sam --version` responde | **Cumplido (2026-12-09):** SAM CLI 1.174.1 en `C:/Program Files/Amazon/AWSSAMCLI/bin` y en el PATH de la máquina | Humano |
 | G-C | Node **22.23.4** activo (`.nvmrc`) | Pendiente: la máquina tiene v24.21.0 | Humano (`nvm use`) |
 | G-D | Perfil `dmc-deploy-dev` válido y limitado a `us-east-2` (`sts get-caller-identity`, solo lectura, con autorización) | Pendiente de verificar | Humano autoriza la consulta |
 | G-E | VPC por defecto en `us-east-2` y alerta de Budgets (condiciones de "Entorno dev") | Pendiente de verificar | Humano |
