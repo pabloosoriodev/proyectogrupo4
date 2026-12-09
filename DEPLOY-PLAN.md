@@ -1,7 +1,7 @@
 # Deploy Plan — Comparador de precios entre comercios/supermercados
 
 Fecha: 2026-11-26
-Estado: DISEÑADO — plan aprobado por el humano el 2026-11-26. **Enmendado el 2026-12-08** (CAMBIO-02: entorno `dev` en AWS; ver `docs/cambios/CAMBIO-02-entorno-dev-aws.md`)
+Estado: DISEÑADO — plan aprobado por el humano el 2026-11-26. **Enmendado el 2026-12-08** (CAMBIO-02: entorno `dev` en AWS; ver `docs/cambios/CAMBIO-02-entorno-dev-aws.md`). **Enmendado el 2026-12-09** (CAMBIO-03: estado real del repo, gates y perfil del primer despliegue a `dev`; ver `docs/cambios/CAMBIO-03-primer-despliegue-dev.md` y "Enmienda 2026-12-09")
 
 ## Resumen del proyecto
 
@@ -247,12 +247,60 @@ despliegue de `dev`:
 
 - **VPC por defecto de `us-east-2`.** RDS la necesita y ADR-0003 no pide una VPC propia. En
   `us-east-1` esta cuenta no tiene VPC por defecto (comprobado el 2026-12-08).
-- **Perfil de AWS de `dev`**: hoy `AGENT-DEVELOPER-DMC` solo puede consultar RDS en `us-east-1` y no
-  puede crear VPC, grupos de seguridad ni instancias. Hay que ampliarlo (CloudFormation, RDS, EC2
-  y VPC, SSM, IAM de los roles de las Lambdas) **limitado a `us-east-2`**.
+- **Perfil de AWS de `dev`: `dmc-deploy-dev`** (indicado por el humano el 2026-12-09). Debe poder
+  usar CloudFormation, RDS, EC2 y VPC, SSM e IAM de los roles de las Lambdas **limitado a
+  `us-east-2`** (NO VERIFICADO: ver gate G-D). El perfil `AGENT-DEVELOPER-DMC` fue solo el de
+  análisis de CAMBIO-02 (2026-12-08): solo lectura, y solo RDS en `us-east-1`; no se usa para
+  desplegar. Los scripts no fijan ningún perfil: se usa el que esté activo (`AWS_PROFILE`), así que
+  antes de `deploy:dev` hay que activar `dmc-deploy-dev`.
 - La **alerta de AWS Budgets** del plan.
 
 Cada acción real en AWS sigue pidiéndose por separado, con la confirmación del humano.
+
+## Enmienda 2026-12-09 (aprobada por el humano)
+
+Pone el plan al día con el repo (`main` en `5a13abc`) y fija el objetivo de esta pasada: **el primer
+despliegue a `dev`** (`comparador-dev`, `us-east-2`). Perfil de AWS de `dev`: **`dmc-deploy-dev`**
+(existe en `aws configure list-profiles`; su alcance y su región NO están verificados).
+
+**Estado real que sustituye a lo escrito arriba:**
+- Ya existen y tienen veredicto verde (DEPLOY-01, entregas 1 y 2): RDS, S3 y CloudFront en la
+  plantilla, `samconfig.toml`, `.nvmrc`/`engines`, `deploy:dev`, `deploy:prod` y `deploy:web`.
+  "Falta añadir" y "No existe todavía" ya no aplican a esos puntos.
+- La plantilla incluye también HU-03 y HU-04 (`ProductosFunction`: búsqueda, categorías y
+  precios) con su concurrencia reservada. Con `ProductosReservedConcurrency` = 10, el total de
+  conexiones de la aplicación sube de 14 a 24 (NO VERIFICADO: `max_connections` real).
+- Sigue sin existir: cuenta de AWS verificada, CI de ningún tipo, etiquetas `vX.Y.Z` y el script de
+  usuarios de base de datos para AWS.
+
+**Gates añadidos, antes del primer `sam deploy` a `dev`** (se comprueban uno a uno y bloquean si
+fallan):
+
+| # | Gate | Estado al 2026-12-09 | Responsable |
+|---|---|---|---|
+| G-A | Entrega 3 de DEPLOY-01 (TLS a RDS con verificación del certificado) fusionada en `main`. Sin ella la conexión real a RDS falla | Pendiente: rama `feature/deploy-01-entrega-3` (veredicto verde 401/401) sin PR | Humano: PR y merge |
+| G-B | `sam` instalado y `sam --version` responde | Pendiente: no está en la máquina | Humano |
+| G-C | Node **22.23.4** activo (`.nvmrc`) | Pendiente: la máquina tiene v24.21.0 | Humano (`nvm use`) |
+| G-D | Perfil `dmc-deploy-dev` válido y limitado a `us-east-2` (`sts get-caller-identity`, solo lectura, con autorización) | Pendiente de verificar | Humano autoriza la consulta |
+| G-E | VPC por defecto en `us-east-2` y alerta de Budgets (condiciones de "Entorno dev") | Pendiente de verificar | Humano |
+| G-F | `db/setup-aws.sql` versionado: usuarios `comparador_api`, `comparador_scraper` y `comparador_migraciones` con los mismos `GRANT` mínimos que `db/setup-local.sql` (SEC-06) | Pendiente: lo escribe el DEV con contrato | DEV |
+
+**Gates añadidos para `prod`** (no bloquean `dev`):
+- `CorsAllowedOrigin` no puede contener `localhost` en el segundo despliegue (SEC-07).
+- Revisión humana de ADR-0003 por la exposición de la base a internet (SEC-01) y, como mínimo, la
+  exportación de logs de PostgreSQL a CloudWatch.
+- Una etiqueta `vX.Y.Z` en el commit de `main` (hoy no hay ninguna).
+
+**Orden de acciones en `dev`** (cada una con autorización explícita y por separado; el orden de
+"Autorizaciones pendientes" se aplica a `dev` sin S3 ni CloudFront, `HabilitarWeb=false`):
+1. `npm run deploy:dev` (checks, `sam build` y `sam deploy` con changeset revisado).
+2. Crear los usuarios de la base con `db/setup-aws.sql` y guardar sus credenciales en Parameter
+   Store (`/comparador/dev/db/api` y `/comparador/dev/db/scraper`).
+3. Snapshot de RDS y `npm run db:migrate` con el usuario de migraciones.
+4. Cargar `/comparador/dev/comercios`, `UMBRAL_SIMILITUD`, `UMBRAL_BUSQUEDA`,
+   `RESULTADOS_POR_PAGINA` y `HORAS_PRECIO_VIGENTE`.
+5. Smoke tests: `GET /v1/health`, `GET /v1/productos?q=...` y `GET /v1/productos/{id}/precios`.
+6. Invocar a mano la Lambda orquestadora una vez y comprobar `comerciosOk` = 3 y DLQ vacía.
 
 ## Autorizaciones pendientes
 
