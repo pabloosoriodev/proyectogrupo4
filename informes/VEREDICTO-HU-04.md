@@ -136,6 +136,19 @@ algo ya escucha en `localhost:3000` (por ejemplo un `npm run dev` abierto): el m
 defecto del código; con el arnés en otro puerto (`TEST_API_URL=http://localhost:3199`) pasan todas. Conviene recordarlo al
 correr las pruebas con un servidor de desarrollo abierto.
 
+## Definición de «Hecho» (`CLAUDE.md` §12) y CI
+
+| Requisito | Resultado |
+|---|---|
+| Patrones de resiliencia definidos | Cumple: API de solo lectura con `try/catch` y 503; no hay integración asíncrona, así que no aplican reintentos ni DLQ |
+| Sin credenciales ni variables hardcodeadas | Cumple (caso E4 del contrato) |
+| Migración no bloqueante auditada | Cumple: índice `CONCURRENTLY`; su `down` solo se revisó |
+| Tests y lint en el entorno de CI | **El proyecto no tiene CI** (no hay `.github/workflows` y el PR #12 no ejecutó chequeos). **Decisión del humano (opción A, 2026-12-09): se acepta como evidencia la ejecución en un clon limpio de `main` con Node 22** (sección anterior); crear un workflow de GitHub Actions queda como mejora futura |
+
+Cierre documental hecho el 2026-12-09: ADR-0007 y TECH-DESIGN actualizados (`precioRegular`, `precioOferta`,
+`precioComparacion`, objeto `{ producto, precios }` y `HORAS_PRECIO_VIGENTE`). Falta solo reflejar los criterios en
+Jira KAN-4 (sin conexión con Jira en la sesión) y la aceptación final del humano.
+
 ## NO VERIFICADO (para decisión humana)
 
 1. **La página en un navegador real** (solo jest y jsdom).

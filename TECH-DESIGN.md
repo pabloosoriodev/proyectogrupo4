@@ -107,6 +107,7 @@ Todos viven en Parameter Store (ADR 0010) y se ajustan con datos reales sin camb
 | Diccionarios de agrupación (marcas, términos genéricos, variantes) | Valores iniciales en `CONTRATO-HU-02.md`; se editan sin cambiar código |
 | Umbral de similitud de búsqueda | 0.3 |
 | Resultados por página | 20 |
+| Horas de vigencia de un precio (`HORAS_PRECIO_VIGENTE`) | 24 |
 | Intentos totales por comercio (`maxReceiveCount`) | 3 (1 intento + 2 reintentos) |
 | Retención de la DLQ | 14 días |
 | Horario del scraping | 06:00, hora del Perú (PRD RN-5) |
@@ -165,10 +166,14 @@ Todos viven en Parameter Store (ADR 0010) y se ajustan con datos reales sin camb
 
 ### Comparación de precios (HU-04)
 
-- [ ] `GET /v1/productos/{id}/precios` devuelve un elemento por comercio, ordenado por precio
-      ascendente, con `comercio`, `precio`, `url`, `fechaCaptura` y `actualizadoHoy`.
+- [ ] `GET /v1/productos/{id}/precios` devuelve un elemento por comercio activo, ordenado por precio
+      para comparar ascendente, con `comercio`, `precioRegular`, `precioOferta`, `precioComparacion`,
+      `url`, `fechaCaptura` y `actualizadoHoy`, dentro de `{ producto, precios }`.
+- [ ] Si un comercio tiene varias publicaciones del mismo producto, se usa la de menor precio para
+      comparar.
 - [ ] La web resalta visualmente el comercio con el precio más bajo.
-- [ ] Un precio con `fecha_captura` de más de 24 horas aparece marcado "no actualizado hoy".
+- [ ] Un precio con `fecha_captura` de más de `HORAS_PRECIO_VIGENTE` horas (valor inicial 24) aparece
+      marcado "no actualizado hoy".
 - [ ] Cada precio enlaza a la página del producto en la web del comercio.
 - [ ] Un producto disponible en un solo comercio muestra su precio y el aviso de que no hay otros
       comercios para comparar.
