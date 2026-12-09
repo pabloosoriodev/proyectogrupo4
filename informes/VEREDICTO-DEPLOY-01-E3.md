@@ -81,6 +81,8 @@ Ninguna.
 2. **El orquestador por separado:** se prueba dentro de `scrape:local`, que usa la misma
    `buildConnectionConfig`.
 
+**Aceptados por el humano el 2026-12-09.** Los dos puntos se verán en el primer despliegue a `dev`.
+
 ## Observaciones (no bloquean)
 
 - **Llaves privadas de prueba en el repo:** `tests/fixtures/deploy01/tls/*.key.pem` son de una CA que
