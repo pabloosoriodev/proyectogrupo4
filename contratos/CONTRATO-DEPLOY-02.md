@@ -1,8 +1,8 @@
 # CONTRATO — DEPLOY-02 Usuarios de base de datos en AWS (`db/setup-aws.sql`)
 
 **Tipo:** Feature
-**Versión:** v2
-**Estado:** Aprobado (v2, 2026-12-09, humano; decisiones 1 a 7)
+**Versión:** v2.1
+**Estado:** Aprobado (v2, 2026-12-09, humano; decisiones 1 a 7). v2.1: aclaración de la decisión 6 (LEAD)
 **Origen:** gate **G-F** de `DEPLOY-PLAN.md` ("Enmienda 2026-12-09"); `SECURITY-REPORT.md` **SEC-06**;
 [`docs/cambios/CAMBIO-03-primer-despliegue-dev.md`](../docs/cambios/CAMBIO-03-primer-despliegue-dev.md) §5 punto 4.
 
@@ -34,7 +34,7 @@ aparte (paso 2 del orden de acciones en `dev`). Las pruebas corren contra el Pos
 3. **`npm run db:check -- --permisos`** (verificación de SEC-06): valida los permisos efectivos. Ver decisión 5.
 
 Las pruebas lo ejecutan contra el PostgreSQL 16 local, **simulando el usuario maestro** con un rol
-`CREATEROLE` **sin** superusuario (decisión 6). Nunca se llama a AWS.
+`CREATEROLE CREATEDB` **sin** superusuario (decisión 6). Nunca se llama a AWS.
 
 ## Comportamiento
 
@@ -114,7 +114,7 @@ Las pruebas lo ejecutan contra el PostgreSQL 16 local, **simulando el usuario ma
 | 3 | El script usa `\connect :db_name` y requiere que la base exista (A6); no la crea. **`comparador_test` la crea el humano a mano** (`CREATE DATABASE`, como administrador) tras el primer despliegue y antes de ejecutar el script con `-v db_name=comparador_test` | La plantilla solo crea `DBName`; el script no debe poder crear bases (en `prod` no se quiere) | Aprobada (humano, 2026-12-09) |
 | 4 | `comparador_test` en el RDS de `dev` se prepara con **el mismo script** y `-v db_name=comparador_test` | CAMBIO-02 decisión 5 | Aprobada (humano, 2026-12-09) |
 | 5 | La verificación C1/C2 es un **modo nuevo de `db:check`**: `npm run db:check -- --permisos`. El contrato fija el comportamiento; el DEV decide la estructura interna | SEC-06 lo pide; el contrato no impone la estructura | Aprobada (humano, 2026-12-09) |
-| 6 | En las pruebas el "maestro" se simula con un rol `CREATEROLE` sin superusuario, para detectar permisos que RDS no concede | Local se ejecuta como `postgres`, que puede todo y escondería fallos en RDS | Aprobada (humano, 2026-12-09) |
+| 6 | En las pruebas el "maestro" se simula con un rol `CREATEROLE CREATEDB` sin superusuario (los atributos del usuario maestro de RDS; `ALTER DATABASE … OWNER` exige `CREATEDB`), para detectar permisos que RDS no concede | Local se ejecuta como `postgres`, que puede todo y escondería fallos en RDS | Aprobada (humano, 2026-12-09); aclarada en v2.1 (`CREATEDB`) |
 | 7 | **No** se crea `comparador_app` en AWS | Un usuario menos con privilegios de dueño | Aprobada (humano, 2026-12-09) |
 
 ## Fuera del contrato (decide el DEV)
@@ -138,3 +138,4 @@ Ninguna. Respondidas el 2026-12-09 (humano: "sí a todo 1, 2, 3 y 4", con las re
 |---|---|---|---|---|
 | v1 | 2026-12-09 | Versión inicial | Gate G-F de `DEPLOY-PLAN.md` (SEC-06) | Pendiente (reemplazada por v2) |
 | v2 | 2026-12-09 | Decisiones 1 a 7 aprobadas; decisión 3 fija que el humano crea `comparador_test`; decisión 5 fija `db:check -- --permisos` | Respuestas del humano a las preguntas 1 a 4 | Humano |
+| v2.1 | 2026-12-09 | Decisión 6: el maestro simulado es `CREATEROLE CREATEDB` sin superusuario. Aviso: si otro maestro creó antes los roles, `ALTER ROLE` falla en PG16 (no ocurre en AWS, un solo maestro); las pruebas deben usar un único maestro | Pregunta 1 y 2 del DEV (`informes/DEV-DEPLOY-02.md`): `ALTER DATABASE OWNER` exige `CREATEDB`, y RDS lo concede al maestro | LEAD (aclaración técnica; no cambia el comportamiento observable) |
