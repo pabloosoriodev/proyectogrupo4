@@ -2,8 +2,8 @@
 
 **Tipo:** Feature
 **Versión:** v5 (borrador)
-**Estado:** v4 aprobada (2026-12-08, humano). **v5 pendiente de aprobación:** decisiones propuestas
-28 a 31 y preguntas abiertas 1 y 2
+**Estado:** v4 aprobada (2026-12-08, humano). **v5:** decisiones 28 a 31 aprobadas (2026-12-09,
+humano); **faltan** las preguntas abiertas 1 y 2
 **Origen:** [`hus/HU-02-reconocer-mismo-producto.md`](../hus/HU-02-reconocer-mismo-producto.md)
 (PRD v1.2, CAMBIO-01) · Jira [KAN-2](https://grupo4aifirst.atlassian.net/browse/KAN-2)
 
@@ -200,6 +200,7 @@ Todos los casos usan dos comercios distintos, la misma marca y la sección D con
 | S10 Mismo multipaquete escrito distinto | "Sixpack Leche Gloria Lata 390g" y "Leche Gloria Lata 390g Pack 6" | **Mismo** `grupo_id` (`multiplo` = 6 en los dos) | #17 y #29 |
 | S11 No depende del umbral | Los productos de S2 con `UMBRAL_SIMILITUD` = 0 | Siguen en grupos distintos | #28 |
 | S12 El umbral sigue mandando | Los productos de S6 con `UMBRAL_SIMILITUD` = 0.9 (similitud 0.80) | **Distinto** `grupo_id` (criterio 5) | Crit. 5; caso U1 |
+| S13 Multipaquetes de distinta cantidad | "Tripack Leche Entera UHT Gloria Caja 946ml" y "Sixpack Leche Entera UHT Gloria Caja 946ml" | **Distinto** `grupo_id` (`multiplo` = 3 y 6). Un multipaquete de distinta cantidad es otro producto, con otro precio | Decisión 12 (caso G11); #29; humano 2026-12-09 |
 
 ### U. Umbral configurable (criterio 5)
 
@@ -374,10 +375,10 @@ mensaje `"Actualización diaria terminada"`). HU-02 solo **agrega**:
 | 25 | La presentación comercial (lata, botella, sachet, caja, bolsa) es una dimensión del diccionario de variantes | La decisión 20 la nombra; el multipaquete ya se resuelve con `multiplo` | Aprobada (humano, 2026-12-08) |
 | 17 | Un multipaquete se reconoce por `N x <tamaño>`, `xN` o `pack N`; `producto_grupo.multiplo` guarda N (1 si no es multipaquete) y entra en la clave de candidatos. "6 unidades" sin tamaño por unidad **no** es multipaquete | La decisión 12 pide que un multipaquete sea otro producto, pero `tamano_unidad` solo admite `ml`, `g`, `u` | Aprobada (humano, 2026-12-08) |
 | 18 | Marca inferida: la de la web gana; si hay varias en la lista gana la de texto más largo; se busca por palabras completas normalizadas; una lista `marcas` inválida es error de configuración | La decisión 15 no fija cómo se compara la lista con el nombre | Aprobada (humano, 2026-12-08) |
-| 28 | **Regla de palabras y números (v5):** con los dos restos con contenido, se agrupa solo si tienen el mismo conjunto de palabras (quitando `palabrasVacias`) y la misma lista de números. Después se aplica `similarity()` contra el umbral, como antes | Con datos reales, una palabra distinta da una similitud de 0.76 a 0.87, y "6 porciones" contra "10 porciones" da 0.83. El umbral no separa esos casos de los correctos (sección S) | **Pendiente (humano)** |
-| 29 | Multipaquete escrito con una palabra: `twopack` = 2, `tripack` = 3, `fourpack` = 4, `sixpack` = 6. También cuenta `paquete N` junto a un tamaño por unidad. El número va a `multiplo`, igual que en la decisión 17 | Con datos reales, "Sixpack Leche Gloria 390g" quedó en el mismo grupo que la lata suelta | **Pendiente (humano)** |
-| 30 | Un **envase** (`presentacion`) que está en un solo producto **no** lo hace distinto, y no cuenta en el resto. Dos envases distintos (lata contra botella) sí lo hacen distinto. Ajusta la decisión 24 solo para esta dimensión | Los comercios suelen omitir el envase: "Arroz Superior Paisana Bolsa 5kg" contra "Arroz Superior Paisana 5kg" | **Pendiente (humano)** |
-| 31 | Clave opcional `palabrasVacias` (lista de textos) en el JSON de comercios, con el valor inicial de la sección D. Si es inválida, es un error de configuración. "sin" **no** es palabra vacía | La regla 28 necesita ignorar "de", "con", "y"…, y `CLAUDE.md` prohíbe escribir listas de configuración en el código | **Pendiente (humano)** |
+| 28 | **Regla de palabras y números (v5):** con los dos restos con contenido, se agrupa solo si tienen el mismo conjunto de palabras (quitando `palabrasVacias`) y la misma lista de números. Después se aplica `similarity()` contra el umbral, como antes | Con datos reales, una palabra distinta da una similitud de 0.76 a 0.87, y "6 porciones" contra "10 porciones" da 0.83. El umbral no separa esos casos de los correctos (sección S) | Aprobada (humano, 2026-12-09) |
+| 29 | Multipaquete escrito con una palabra: `twopack` = 2, `tripack` = 3, `fourpack` = 4, `sixpack` = 6. También cuenta `paquete N` junto a un tamaño por unidad. El número va a `multiplo`, igual que en la decisión 17 | Con datos reales, "Sixpack Leche Gloria 390g" quedó en el mismo grupo que la lata suelta | Aprobada (humano, 2026-12-09): cada palabra es una cantidad distinta y, por tanto, otro producto (caso S13) |
+| 30 | Un **envase** (`presentacion`) que está en un solo producto **no** lo hace distinto, y no cuenta en el resto. Dos envases distintos (lata contra botella) sí lo hacen distinto. Ajusta la decisión 24 solo para esta dimensión | Los comercios suelen omitir el envase: "Arroz Superior Paisana Bolsa 5kg" contra "Arroz Superior Paisana 5kg" | Aprobada (humano, 2026-12-09) |
+| 31 | Clave opcional `palabrasVacias` (lista de textos) en el JSON de comercios, con el valor inicial de la sección D. Si es inválida, es un error de configuración. "sin" **no** es palabra vacía | La regla 28 necesita ignorar "de", "con", "y"…, y `CLAUDE.md` prohíbe escribir listas de configuración en el código | Aprobada (humano, 2026-12-09) |
 
 ### Decisiones del humano (respuestas a la v1)
 
