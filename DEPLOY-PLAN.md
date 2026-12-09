@@ -247,12 +247,14 @@ despliegue de `dev`:
 
 - **VPC por defecto de `us-east-2`.** RDS la necesita y ADR-0003 no pide una VPC propia. En
   `us-east-1` esta cuenta no tiene VPC por defecto (comprobado el 2026-12-08).
-- **Perfil de AWS de `dev`: `dmc-deploy-dev`** (indicado por el humano el 2026-12-09). Debe poder
-  usar CloudFormation, RDS, EC2 y VPC, SSM e IAM de los roles de las Lambdas **limitado a
-  `us-east-2`** (NO VERIFICADO: ver gate G-D). El perfil `AGENT-DEVELOPER-DMC` fue solo el de
-  análisis de CAMBIO-02 (2026-12-08): solo lectura, y solo RDS en `us-east-1`; no se usa para
-  desplegar. Los scripts no fijan ningún perfil: se usa el que esté activo (`AWS_PROFILE`), así que
-  antes de `deploy:dev` hay que activar `dmc-deploy-dev`.
+- **Perfil de AWS de `dev`: `AGENT-DEVELOPER-DMC`** (decidido por el humano el 2026-12-09, que
+  **reemplaza** a `dmc-deploy-dev`, indicado ese mismo día). Debe poder usar CloudFormation, RDS,
+  EC2 y VPC, SSM e IAM de los roles de las Lambdas **limitado a `us-east-2`** (NO VERIFICADO: ver
+  gate G-D). **Aviso:** en CAMBIO-02 (2026-12-08) este perfil se usó solo para análisis y se vio
+  que era de solo lectura y solo RDS en `us-east-1`; si sigue así, **no alcanzará para desplegar**
+  y el humano tendrá que ampliar sus permisos antes de `deploy:dev`. Los scripts no fijan ningún
+  perfil: se usa el que esté activo (`AWS_PROFILE`), así que antes de `deploy:dev` hay que activar
+  `AGENT-DEVELOPER-DMC`.
 - La **alerta de AWS Budgets** del plan.
 
 Cada acción real en AWS sigue pidiéndose por separado, con la confirmación del humano.
@@ -260,8 +262,9 @@ Cada acción real en AWS sigue pidiéndose por separado, con la confirmación de
 ## Enmienda 2026-12-09 (aprobada por el humano)
 
 Pone el plan al día con el repo (`main` en `5a13abc`) y fija el objetivo de esta pasada: **el primer
-despliegue a `dev`** (`comparador-dev`, `us-east-2`). Perfil de AWS de `dev`: **`dmc-deploy-dev`**
-(existe en `aws configure list-profiles`; su alcance y su región NO están verificados).
+despliegue a `dev`** (`comparador-dev`, `us-east-2`). Perfil de AWS de `dev`: **`AGENT-DEVELOPER-DMC`**
+(decidido por el humano el 2026-12-09; sustituye a `dmc-deploy-dev`). Su alcance y su región NO
+están verificados para desplegar.
 
 **Estado real que sustituye a lo escrito arriba:**
 - Ya existen y tienen veredicto verde (DEPLOY-01, entregas 1 y 2): RDS, S3 y CloudFront en la
@@ -281,9 +284,9 @@ fallan):
 | G-A | Entrega 3 de DEPLOY-01 (TLS a RDS con verificación del certificado) fusionada en `main`. Sin ella la conexión real a RDS falla | Pendiente: rama `feature/deploy-01-entrega-3` (veredicto verde 401/401) sin PR | Humano: PR y merge |
 | G-B | `sam` instalado y `sam --version` responde | **Cumplido (2026-12-09):** SAM CLI 1.174.1 en `C:/Program Files/Amazon/AWSSAMCLI/bin` y en el PATH de la máquina | Humano |
 | G-C | Node **22.23.4** activo (`.nvmrc`) | Pendiente: la máquina tiene v24.21.0 | Humano (`nvm use`) |
-| G-D | Perfil `dmc-deploy-dev` válido y limitado a `us-east-2` (`sts get-caller-identity`, solo lectura, con autorización) | Pendiente de verificar | Humano autoriza la consulta |
-| G-E | VPC por defecto en `us-east-2` y alerta de Budgets (condiciones de "Entorno dev") | Pendiente de verificar | Humano |
-| G-F | `db/setup-aws.sql` versionado: usuarios `comparador_api`, `comparador_scraper` y `comparador_migraciones` con los mismos `GRANT` mínimos que `db/setup-local.sql` (SEC-06) | Pendiente: lo escribe el DEV con contrato | DEV |
+| G-D | Perfil `AGENT-DEVELOPER-DMC` válido, con permisos de despliegue y limitado a `us-east-2` (`sts get-caller-identity` y revisión de sus políticas, solo lectura, con autorización) | **Parcial (2026-12-09).** `AGENT-DEVELOPER-DMC` y `dmc-deploy-dev` resuelven al mismo usuario IAM `AGENT-DEVELOPER` (cuenta `467763720710`). Primer sondeo de solo lectura en `us-east-2`: `AccessDenied` en todo. **Segundo sondeo, tras ampliar permisos el humano: responden sin error** `cloudformation:ListStacks` (0 stacks), `ec2:DescribeVpcs`, `rds:DescribeDBInstances` (0 instancias), `ssm:DescribeParameters` (0 parámetros) y `s3:ListAllMyBuckets` (0 buckets). **Lectura confirmada; escritura y límite de región NO verificados** (las consultas de políticas de IAM siguen sin probarse tras el cambio) | Humano (administrador): confirmar que la política concede crear recursos y que está limitada a `us-east-2`. La escritura solo se prueba de verdad en el changeset de `deploy:dev` |
+| G-E | VPC por defecto en `us-east-2` y alerta de Budgets (condiciones de "Entorno dev") | **VPC: cumplida (2026-12-09)**, `vpc-0aa45978dcee9e109` es la VPC por defecto de `us-east-2`. **Budgets: pendiente** (el perfil no tiene permiso de comprobarlo o no se consultó) | Humano |
+| G-F | `db/setup-aws.sql` versionado: usuarios `comparador_api`, `comparador_scraper` y `comparador_migraciones` con los mismos `GRANT` mínimos que `db/setup-local.sql` (SEC-06) | Contrato `CONTRATO-DEPLOY-02` v2 **aprobado (2026-12-09)**. Pendiente: lo escribe el DEV y el TESTER, con veredicto | DEV y TESTER |
 
 **Gates añadidos para `prod`** (no bloquean `dev`):
 - `CorsAllowedOrigin` no puede contener `localhost` en el segundo despliegue (SEC-07).

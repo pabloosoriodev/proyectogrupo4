@@ -42,13 +42,15 @@ despliegue a `dev` como objetivo y registra el perfil de AWS que se usará.
 
 1. Se aprueban las enmiendas propuestas a `DEPLOY-PLAN.md`.
 2. El objetivo de esta pasada es el **primer despliegue a `dev`**.
-3. El perfil de AWS de `dev` es **`dmc-deploy-dev`**.
+3. El perfil de AWS de `dev` es **`dmc-deploy-dev`**. **Reemplazada el 2026-12-09 (mismo día, humano):**
+   el perfil de `dev` es **`AGENT-DEVELOPER-DMC`**. En CAMBIO-02 era de solo lectura y solo RDS en
+   `us-east-1`, así que puede necesitar más permisos para desplegar (gate G-D).
 
 ## 5. Qué se haría ahora (cada acción real con autorización aparte)
 
 1. **Humano:** abrir y fusionar el PR de `feature/deploy-01-entrega-3` (gate G-A).
 2. **Humano:** instalar `sam` (G-B) y activar Node 22.23.4 (G-C).
-3. **Humano:** autorizar `aws sts get-caller-identity --profile dmc-deploy-dev` (G-D) y comprobar la
+3. **Humano:** autorizar `aws sts get-caller-identity --profile AGENT-DEVELOPER-DMC` (G-D) y comprobar la
    VPC por defecto de `us-east-2` y la alerta de Budgets (G-E).
 4. **DEV:** `db/setup-aws.sql`, con contrato y veredicto (G-F).
 5. **Humano:** `npm run deploy:dev` con el perfil activo y el changeset revisado.
