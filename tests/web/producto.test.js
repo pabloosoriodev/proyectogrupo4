@@ -67,10 +67,10 @@ describe('página /productos/<id> de la web', () => {
   let api;
 
   /** Abre `/productos/130` con una API falsa que responde `respuesta(id)`. */
-  async function abrir(respuesta, { urlDeApi, ruta = rutaWeb('130') } = {}) {
+  async function abrir(respuesta, { urlDeApi, ruta = rutaWeb('130'), sinStrictMode = false } = {}) {
     api = await iniciarApiBusquedaFalsa({ precios: respuesta });
     process.env.VITE_API_URL = urlDeApi ?? api.url;
-    abrirPagina(ruta);
+    abrirPagina(ruta, { sinStrictMode });
   }
 
   const conPrecios =
@@ -201,15 +201,18 @@ describe('página /productos/<id> de la web', () => {
       expect(precios).toEqual(expect.arrayContaining(['S/ 4.90', 'S/ 5.90', 'S/ 5.50', 'S/ 6.20']));
       for (const texto of precios) expect(texto).toMatch(/^S\/ \d+\.\d{2}$/);
     });
+  });
 
-    test('[G16] una sola llamada a /v1/productos/130/precios y ninguna a /v1/productos ni /v1/categorias', async () => {
-      await esperar(ESPERA_PETICIONES_MS);
+  test('[G16] una sola llamada a /v1/productos/130/precios y ninguna a /v1/productos ni /v1/categorias (sin StrictMode, como el build real)', async () => {
+    await abrir(conPrecios(TRES), { sinStrictMode: true });
+    await esperarCondicion(() => textoDe().includes('Metro'));
 
-      expect(api.dePrecios()).toHaveLength(1);
-      expect(api.dePrecios()[0].ruta).toBe('/v1/productos/130/precios');
-      expect(api.deProductos()).toEqual([]);
-      expect(api.deCategorias()).toEqual([]);
-    });
+    await esperar(ESPERA_PETICIONES_MS);
+
+    expect(api.dePrecios()).toHaveLength(1);
+    expect(api.dePrecios()[0].ruta).toBe('/v1/productos/130/precios');
+    expect(api.deProductos()).toEqual([]);
+    expect(api.deCategorias()).toEqual([]);
   });
 
   test('[G7] si dos comercios empatan en el más bajo, los dos se destacan', async () => {

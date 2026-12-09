@@ -16,8 +16,8 @@ La base es el contenedor local (`DB_PORT=55432`), con la migración del DEV ya a
 
 | Qué | Resultado |
 |---|---|
-| Pruebas nuevas de HU-04 | 67: API 37 (`precios`), web 25 (`producto`), plantilla 5 |
-| Corrida completa (`unit`, `web`, `integration`) con SAM CLI | **34 suites, 512 pruebas: 511 pasan, 1 falla (G16)** |
+| Pruebas nuevas de HU-04 | 68: API 38 (`precios`), web 25 (`producto`), plantilla 5 |
+| Corrida completa (`unit`, `web`, `integration`) con SAM CLI | **34 suites, 513 pruebas: todas pasan** |
 | Sin SAM CLI en el `PATH` | 3 `NO EJECUTADAS` (H3, K4 de HU-03 y D9 de DEPLOY-01) |
 | Por revisión | D2, E4, F2 |
 
@@ -49,7 +49,7 @@ Cambios en ayudantes y pruebas existentes:
 
 | Caso | Archivo · prueba | Estado |
 |---|---|---|
-| A1–A5 | `precios` · `[A]`: id inexistente, `abc` y `1.5`, producto sin precios activos, sin autenticación, `POST` | pasa |
+| A1–A5 | `precios` · `[A]`: id inexistente, `abc`, `1.5` y `99999999999999999999` (fuera de `bigint`: 404, según el LEAD), producto sin precios activos, sin autenticación, `POST` | pasa |
 | B1–B10 | `precios` · `[B]`: un elemento por comercio con el nombre, campos exactos, precio para comparar, orden, empate por comercio, fecha ISO UTC, `actualizadoHoy`, url, datos del producto (4 variantes), comercio inactivo | pasa |
 | C1–C4 | `precios` · `[C]`: dos publicaciones del mismo comercio, oferta contra regular, empate por fecha y por menor id, las dos filas siguen | pasa |
 | D1 | `precios` · `[HU-04 D1]`: base que rechaza y base que no responde → 503 dentro del tiempo | pasa |
@@ -61,17 +61,17 @@ Cambios en ayudantes y pruebas existentes:
 | F3 | Corrida completa de las pruebas de HU-01 a HU-03 y DEPLOY-01 | pasa |
 | G1 | `web/buscar` · `[G1, J13]`: enlaces a `/productos/<id>`, sin botón | pasa |
 | G2–G15 | `web/producto` · cargando, título con marca y tamaño y enlace de vuelta, una fila por comercio en orden, `<del>`, sin oferta, más barato (y empate), fecha en `America/Lima` (también cerca de medianoche), no actualizado hoy, enlace seguro (`javascript:`, `ftp:`, relativa y vacía no se muestran), un solo comercio, 404, error (500 y sin conexión), enlace directo, moneda | pasa |
-| G16 | `web/producto` · `[G16]`: una sola llamada a `/precios` y ninguna a `/v1/productos` ni `/v1/categorias` | **FALLA**: ver abajo |
+| G16 | `web/producto` · `[G16]`: una sola llamada a `/precios` y ninguna a `/v1/productos` ni `/v1/categorias`, montando la página sin `StrictMode` (como el build real) | pasa |
 | H1, H2 | `unit/hu04/plantilla` · ruta en la misma HTTP API atendida por la función del catálogo; credencial `/db/api` sin acceso a la del scraper | pasa |
 | H3 | `unit/hu04/plantilla` · `sam validate --lint` | pasa con SAM CLI; sin él, `NO EJECUTADA` |
 | H4 | `precios` · `[H4]`: las cuatro rutas responden 200 | pasa |
 
-## Hallazgo: G16 (dos llamadas a `/precios`)
+## G16 (vuelta 1 del veredicto)
 
-Al cargar `/productos/130` la página llama **dos veces** a `GET /v1/productos/130/precios` (la prueba ve dos peticiones
-idénticas); no llama a `/v1/productos` ni a `/v1/categorias`. Puede ser el efecto doble de React en desarrollo
-(`StrictMode`), que jsdom ejecuta con el build de desarrollo, o una doble carga real; con lo que puedo ver desde fuera no
-lo distingo. La prueba exige lo que dice el contrato (una sola llamada) y queda en rojo; no la aflojé.
+`StrictMode` de React ejecuta cada efecto dos veces en desarrollo a propósito (monta, desmonta y vuelve a montar) y no lo
+hace en producción. La prueba monta ahora la página con `StrictMode` convertido en fragmento (`abrirPagina(ruta, {
+sinStrictMode: true })` en `tests/helpers/paginaWeb.js`) y exige una sola llamada a `/precios`, ninguna a `/v1/productos`
+y ninguna a `/v1/categorias`. Antes veía dos llamadas por ese artefacto, no por un defecto de la página.
 
 ## Por revisión (no hay prueba automática)
 
@@ -88,10 +88,4 @@ lo distingo. La prueba exige lo que dice el contrato (una sola llamada) y queda 
 - **Zona horaria del navegador:** G8 se prueba con fechas cerca de la medianoche UTC. Esta máquina está en hora del Perú; las dos pruebas de G8 también pasan con `TZ=UTC`, así que la página usa `America/Lima` y no la zona del sistema (comprobado solo con jsdom).
 - **TLS a RDS:** sigue sin resolverse (entrega 3 de DEPLOY-01).
 
-## Preguntas al LEAD (el contrato no lo dice; no se decidió)
-
-1. **G16:** ¿la cuenta de llamadas se verifica con el build de desarrollo (con `StrictMode` aparecen dos) o debe ser una
-   sola también ahí? Si el DEV confirma que es solo `StrictMode`, la prueba tendría que cambiar a contar llamadas con
-   efectos limpiados, y eso es una decisión del contrato.
-2. **`id` fuera de rango** (por ejemplo `/v1/productos/99999999999999999999/precios`): el contrato dice 404 para "no es un
-   número" e inexistente; no dice si un entero que no cabe en `bigint` también es 404. No se probó.
+Ninguna abierta: las dos del informe anterior (G16 y el `id` fuera de rango) las resolvió el LEAD en la vuelta 1.

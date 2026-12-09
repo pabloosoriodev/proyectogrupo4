@@ -75,8 +75,13 @@ function espiarRed() {
   };
 }
 
-/** Navega a `ruta`, monta el HTML de `web/index.html` y ejecuta su script de entrada. */
-function abrirPagina(ruta) {
+/**
+ * Navega a `ruta`, monta el HTML de `web/index.html` y ejecuta su script de entrada.
+ * Con `sinStrictMode`, `StrictMode` de React pasa a ser un fragmento: en desarrollo `StrictMode` ejecuta
+ * cada efecto dos veces a propósito (monta, desmonta y vuelve a montar) y en producción no lo hace; así se
+ * ve lo que haría el build real (por ejemplo, cuántas llamadas hace una página al cargar).
+ */
+function abrirPagina(ruta, { sinStrictMode = false } = {}) {
   const html = fs.readFileSync(path.join(RAIZ_WEB, 'index.html'), 'utf8');
   const pagina = new DOMParser().parseFromString(html, 'text/html');
   const script = pagina.querySelector('script[type="module"][src]');
@@ -90,7 +95,17 @@ function abrirPagina(ruta) {
 
   const entrada = path.join(RAIZ_WEB, script.getAttribute('src').replace(/^\//, ''));
   jest.isolateModules(() => {
-    require(entrada);
+    if (sinStrictMode) {
+      jest.doMock('react', () => {
+        const real = jest.requireActual('react');
+        return { ...real, StrictMode: real.Fragment };
+      });
+    }
+    try {
+      require(entrada);
+    } finally {
+      if (sinStrictMode) jest.dontMock('react');
+    }
   });
 }
 

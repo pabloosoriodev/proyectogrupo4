@@ -84,6 +84,14 @@ describe('[HU-04] GET /v1/productos/{id}/precios', () => {
       },
     );
 
+    test('[A2] un id numérico que no cabe en bigint es "inexistente" → 404 con el mismo cuerpo', async () => {
+      const respuesta = await pedir(rutaPrecios('99999999999999999999'));
+
+      expect(respuesta.status).toBe(404);
+      expect(respuesta.cuerpo).toEqual(errorNoEncontrado);
+      expect(validar(404, respuesta.cuerpo)).toEqual([]);
+    });
+
     test('[A3] un grupo con publicaciones solo de comercios inactivos, o sin publicaciones → 404', async () => {
       const ids = await sembrar({
         comercios,
