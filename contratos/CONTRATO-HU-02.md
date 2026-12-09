@@ -1,14 +1,22 @@
 # CONTRATO — HU-02 Reconocer el mismo producto por nombre similar
 
 **Tipo:** Feature
-**Versión:** v4
-**Estado:** Aprobado (2026-12-08, humano)
+**Versión:** v5 (borrador)
+**Estado:** v4 aprobada (2026-12-08, humano). **v5 pendiente de aprobación:** decisiones propuestas
+28 a 31 y preguntas abiertas 1 y 2
 **Origen:** [`hus/HU-02-reconocer-mismo-producto.md`](../hus/HU-02-reconocer-mismo-producto.md)
 (PRD v1.2, CAMBIO-01) · Jira [KAN-2](https://grupo4aifirst.atlassian.net/browse/KAN-2)
 
 > Las líneas marcadas `DECISIÓN PROPUESTA` no vienen de la HU, del PRD, del TDD ni de un ADR. El
 > humano las aprobó todas el 2026-12-08 (decisiones 1 a 10, 17, 18 y 21 a 25).
 > Las líneas marcadas `Decisión 11–16, 19 y 20` vienen de las respuestas del humano.
+>
+> **Por qué existe la v5.** Con datos reales, la v4 junta productos distintos en un mismo grupo, y
+> HU-04 los compara como si fueran el mismo. La evidencia está en la sección S. Una sola palabra
+> distinta deja la similitud entre 0.76 y 0.87, por encima del umbral de 0.6. Subir el umbral no lo
+> arregla, porque los pares correctos que solo cambian el envase ("bolsa", "botella") caen en el mismo
+> rango. La v5 agrega una regla que no depende del umbral: **para agrupar, los dos restos deben tener
+> las mismas palabras y los mismos números**.
 
 ---
 
@@ -108,7 +116,7 @@ nulo quedan con un `grupo_id` no nulo que apunta a una fila de `producto_grupo`.
 
 | Resto del producto | Resto del candidato | Decisión |
 |---|---|---|
-| Con contenido | Con contenido | `similarity()` entre los dos restos. Si el mejor candidato **supera** `UMBRAL_SIMILITUD` (estrictamente mayor), se agrupa |
+| Con contenido | Con contenido | Primero, las **palabras** y los **números** de los dos restos deben ser iguales (sección S; v5, `DECISIÓN PROPUESTA` #28). Si no lo son, el candidato se descarta **sin importar la similitud**. Si lo son, se calcula `similarity()` entre los dos restos y se agrupa con el mejor candidato que **supere** `UMBRAL_SIMILITUD` (estrictamente mayor) |
 | Vacío | Vacío | Se agrupa **solo si `marca_normalizada` no es nula** |
 | Vacío | Con contenido (o al revés) | **No se agrupa** |
 
@@ -128,9 +136,9 @@ puede quedar en dos grupos; dos productos distintos no deben quedar en uno.
 | G6 Grupo recién creado | Cualquier `producto_grupo` creado | Tiene `marca_normalizada`, `tamano_valor`, `tamano_unidad`, `multiplo`, `variantes` y `resto_normalizado` según N1–N6, M y D y `nombre_display` igual al `nombre_original` de la publicación que lo creó. **El orden de procesamiento de los comercios no está fijado** (decisión 27): la prueba verifica que `nombre_display` sea igual al `nombre_original` de **alguna** publicación del grupo | TDD modelo de datos; decisiones 19 y 27 |
 | G7 Dos publicaciones del mismo comercio | Wong tiene dos publicaciones (`url` distintas) del mismo producto | Las dos quedan con el mismo `grupo_id`; **las dos filas se conservan** | Crit. 6 (parte de datos); decisión de HU-01 sobre `url` única por comercio |
 | G8 Empate | Dos grupos candidatos con la misma similitud máxima | Gana el de menor `id` | `DECISIÓN PROPUESTA` #4 |
-| G9 Sin marca | Dos productos de comercios distintos, sin `brand` y sin marca inferible (M2), con el mismo tamaño y nombres casi iguales (similitud > umbral) | `marca_normalizada` nula en el grupo; las dos publicaciones tienen el **mismo** `grupo_id` | Decisión 12 |
+| G9 Sin marca | Dos productos de comercios distintos, sin `brand` y sin marca inferible (M2), con el mismo tamaño, restos con las mismas palabras y números (sección S) y similitud > umbral | `marca_normalizada` nula en el grupo; las dos publicaciones tienen el **mismo** `grupo_id` | Decisión 12 |
 | G9b Sin marca contra con marca | Un producto sin marca y otro con marca, mismo tamaño y nombres casi iguales | **Distinto** `grupo_id` | Decisión 12 |
-| G9c Sin tamaño | Dos productos con la misma marca y sin tamaño reconocible, nombres casi iguales (similitud > umbral) | `tamano_valor` y `tamano_unidad` nulos en el grupo; mismo `grupo_id` | Decisión 12 |
+| G9c Sin tamaño | Dos productos con la misma marca y sin tamaño reconocible, restos con las mismas palabras y números (sección S) y similitud > umbral | `tamano_valor` y `tamano_unidad` nulos en el grupo; mismo `grupo_id` | Decisión 12 |
 | G9d Sin tamaño contra con tamaño | Un producto sin tamaño y otro con tamaño, misma marca | **Distinto** `grupo_id` | Decisión 12 |
 | G10 Multipaquete contra unidad | "Coca Cola 330 ml" y "Coca Cola Pack 6 x 330 ml" (misma marca) | **Distinto** `grupo_id`; el segundo grupo tiene `tamano_valor` = 330, `tamano_unidad` = `ml` y `multiplo` = 6 | Decisión 12; reconocimiento del multipaquete: `DECISIÓN PROPUESTA` #17 |
 | G11 Multipaquetes de distinta cantidad | "Coca Cola Pack 6 x 330 ml" y "Coca Cola Pack 12 x 330 ml" | **Distinto** `grupo_id` | Decisión 12 |
@@ -150,6 +158,7 @@ Los valores iniciales del diccionario están en la sección D. Cada caso usa dos
 | V6 Independiente del umbral | Las del caso V3 con `UMBRAL_SIMILITUD` = 0 | Siguen en grupos distintos | Crit. 8; ADR-0005 paso 5 |
 | V7 Variante en uno solo | "Coca Cola 1.5L" y "Coca Cola Sin Azúcar 1.5L" | **Distinto** `grupo_id` | `DECISIÓN PROPUESTA` #24 |
 | V8 Dimensión distinta | "Coca Cola Zero Lata 330 ml" y "Coca Cola Zero Botella 330 ml" | **Distinto** `grupo_id` (`azucar=zero|presentacion=lata` contra `azucar=zero|presentacion=botella`) | `DECISIÓN PROPUESTA` #25 |
+| V9 Envase en uno solo (v5) | "Arroz Superior Paisana Bolsa 5kg" y "Arroz Superior Paisana 5kg" (`brand` "Paisana") | **Mismo** `grupo_id` | `DECISIÓN PROPUESTA` #30 |
 
 ### E. Resto del nombre vacío o con contenido (ADR-0005 paso 6)
 
@@ -162,11 +171,41 @@ Los valores iniciales del diccionario están en la sección D. Cada caso usa dos
 | E5 Ambos con contenido, distintos | "Arroz Costeño Extra 1 kg" y "Arroz Costeño Superior 1 kg" (restos "arroz extra" y "arroz superior": similitud ≈ 0.29, calculada a mano; el TESTER la confirma con `pg_trgm`) | **Distinto** `grupo_id` con `UMBRAL_SIMILITUD` = 0.6 | ADR-0005 paso 6 |
 | E6 El resto vacío no decide solo | "Coca Cola 1.5L" y "Coca Cola Zero 1.5L" (el resto de los dos queda vacío) | **Distinto** `grupo_id` (decide la variante, no el resto) | ADR-0005 paso 5; crit. 8 |
 
+### S. Mismas palabras y mismos números (v5; `DECISIÓN PROPUESTA` #28)
+
+Se aplica en el paso 6 cuando los dos restos tienen contenido, **antes** de `similarity()`.
+
+- **Palabras del resto:** las palabras de `resto_normalizado`, sin las de `palabrasVacias`
+  (sección D). Se comparan como **conjunto**, así que el orden y las repeticiones no importan.
+- **Números del resto:** cada secuencia de dígitos que queda en el resto, después de quitar el
+  tamaño y el multipaquete. Se comparan como **lista ordenada**: "6" y "10" son distintos, y "2 25"
+  es distinto de "225".
+- Si las palabras o los números no coinciden, el candidato se descarta, **sea cual sea el umbral**.
+
+Todos los casos usan dos comercios distintos, la misma marca y la sección D con sus valores iniciales
+(incluida `palabrasVacias`), salvo que el caso diga otra cosa. Son ejemplos reales de
+`comparador_dev` (2026-12-09).
+
+| Caso | Entrada | Salida esperada | Origen |
+|---|---|---|---|
+| S1 Números distintos | "Torta Tres Leches 6 Porciones" y "Torta Tres Leches 10 Porciones" (`brand` "Cuisine & Co", sin tamaño; similitud 0.83) | **Distinto** `grupo_id` | Grupo 612 de `comparador_dev`; #28 |
+| S2 Una palabra de más | "Origens Comida para Gatos Filete de Atún con Corvina Lata 85 g" y "Origens Comida para Gatos Filete de Atún Lata 85 g" (similitud 0.83) | **Distinto** `grupo_id` ("corvina" no está en el diccionario de variantes) | Grupo 1079; #28 |
+| S3 Palabras distintas | "Torta Tres Leches Café 10 Porciones" y "Torta Tres Leches de Sauco 10 Porciones" | **Distinto** `grupo_id` | Grupo 612; #28 |
+| S4 Variante fuera del diccionario | "Leche Light sin Lactosa UHT LAIVE Bolsa 800ml" y "Leche sin Lactosa UHT LAIVE Bolsa 800ml", **sin** la clave `variantes` (similitud 0.87) | **Distinto** `grupo_id` (sobra "light") | Grupo 67; #28 |
+| S5 Mismo producto, otro orden | "Leche Light sin Lactosa UHT LAIVE Bolsa 800ml" y "Leche UHT Light Laive Sin Lactosa Bolsa 800ml" | **Mismo** `grupo_id` (mismas palabras; similitud 1) | Grupo 67; #28 |
+| S6 Palabra vacía | "Filete de Atún Primor 140g" y "Filete Atún Primor 140g" (`brand` "Primor"; similitud 0.80) | **Mismo** `grupo_id` ("de" está en `palabrasVacias`) | #28 y #31 |
+| S7 Sin `palabrasVacias` | Lo mismo que S6, sin la clave `palabrasVacias` | **Distinto** `grupo_id` (sobra "de") | #31 |
+| S8 Medida que no es tamaño | "Lechero Krea Cerámica 14cm" y "Lechero Krea Cerámica 10cm" (`brand` "Krea"; "cm" no es unidad de la sección N) | **Distinto** `grupo_id` | `comparador_dev`; #28 |
+| S9 Multipaquete en una palabra | "Sixpack Leche Gloria Lata 390g" y "Leche Gloria Lata 390g" (`brand` "Gloria") | **Distinto** `grupo_id`; el grupo del primero tiene `multiplo` = 6 | `comparador_dev`; #29 |
+| S10 Mismo multipaquete escrito distinto | "Sixpack Leche Gloria Lata 390g" y "Leche Gloria Lata 390g Pack 6" | **Mismo** `grupo_id` (`multiplo` = 6 en los dos) | #17 y #29 |
+| S11 No depende del umbral | Los productos de S2 con `UMBRAL_SIMILITUD` = 0 | Siguen en grupos distintos | #28 |
+| S12 El umbral sigue mandando | Los productos de S6 con `UMBRAL_SIMILITUD` = 0.9 (similitud 0.80) | **Distinto** `grupo_id` (criterio 5) | Crit. 5; caso U1 |
+
 ### U. Umbral configurable (criterio 5)
 
 | Caso | Entrada | Salida esperada | Origen |
 |---|---|---|---|
-| U1 El umbral decide | Un mismo par de productos con misma marca y tamaño y similitud intermedia (el TESTER la elige y la calcula con `pg_trgm`). Con `UMBRAL_SIMILITUD` por debajo de esa similitud se agrupan; con `UMBRAL_SIMILITUD` por encima quedan en grupos distintos | El resultado cambia **solo** al cambiar la variable, sin tocar código | Crit. 5; TDD HU-02 viñeta 5 |
+| U1 El umbral decide | Un mismo par de productos con misma marca y tamaño, con las mismas palabras y números (sección S; por ejemplo S6) y similitud intermedia (el TESTER la elige y la calcula con `pg_trgm`). Con `UMBRAL_SIMILITUD` por debajo de esa similitud se agrupan; con `UMBRAL_SIMILITUD` por encima quedan en grupos distintos | El resultado cambia **solo** al cambiar la variable, sin tocar código | Crit. 5; TDD HU-02 viñeta 5 |
 | U2 Valor inicial | `.env.example` y la plantilla SAM | `UMBRAL_SIMILITUD` documentada con valor inicial `0.6` | TDD "Valores de configuración iniciales" |
 | U3 En AWS | Plantilla SAM | El scraper recibe `UMBRAL_SIMILITUD` desde Parameter Store en `/comparador/{entorno}/UMBRAL_SIMILITUD` (ADR-0010), con permiso de lectura para el scraper; el valor no está escrito en la plantilla ni en el código | ADR-0010; PRD RNF "Configuración"; decisión 16 |
 | U4 Falta o es inválido | Falta `UMBRAL_SIMILITUD`, está vacía, no es un número, o está fuera de [0, 1] | `npm run scrape:local` termina con código ≠ 0 y un log `error` que nombra la variable, sin pedir ninguna web. **Una variable vacía cuenta como que falta** | Patrón de la decisión 28 de HU-01; rango `DECISIÓN PROPUESTA` #5 |
@@ -214,6 +253,14 @@ tildes ni mayúsculas) y por palabras completas.
   ordenados por dimensión y unidos con `|` (por ejemplo `azucar=zero|presentacion=lata`); `''` si
   no hay ninguna (`DECISIÓN PROPUESTA` #22).
 - Una variante reconocida y un término genérico **no cuentan** en el resto del nombre.
+- **`palabrasVacias` (v5, `DECISIÓN PROPUESTA` #31):** clave opcional, una lista de textos. Esas
+  palabras no cuentan en la regla de palabras y números (sección S), pero siguen en
+  `resto_normalizado`. Valor inicial:
+  `["de", "del", "la", "el", "los", "las", "con", "y", "en", "para", "al", "a"]`. Si la clave
+  falta, no se ignora ninguna palabra.
+- **Envase en un solo producto (v5, `DECISIÓN PROPUESTA` #30):** si un producto tiene la dimensión
+  `presentacion` y el otro no, son compatibles. La clave de variantes del grupo conserva la del
+  producto que lo creó.
 
 | Caso | Entrada | Salida esperada | Origen |
 |---|---|---|---|
@@ -221,6 +268,7 @@ tildes ni mayúsculas) y por palabras completas.
 | D2 Sin diccionarios | Las claves `terminosGenericos` y `variantes` no existen | Funciona (no son obligatorias); G1 deja de agrupar, porque el resto "gaseosa" no queda vacío | `DECISIÓN PROPUESTA` #21 |
 | D3 Diccionario inválido | `terminosGenericos` no es una lista de textos no vacíos, o `variantes` no tiene la forma del ejemplo | Código ≠ 0 y un log `error` que nombra la clave, sin pedir ninguna web | Caso E2 de HU-01; `DECISIÓN PROPUESTA` #21 |
 | D4 Sin código | Revisión de `scraper/` y `shared/` | Ningún término genérico, variante ni marca escrito en el código | PRD RNF "Configuración"; ADR-0010 |
+| D5 Palabras vacías inválidas | `palabrasVacias` existe pero no es una lista de textos no vacíos | Código ≠ 0 y un log `error` que nombra `palabrasVacias`, sin pedir ninguna web | Caso E2 de HU-01; `DECISIÓN PROPUESTA` #31 |
 
 ### P. Un precio por comercio (criterio 6)
 
@@ -263,7 +311,7 @@ mensaje `"Actualización diaria terminada"`). HU-02 solo **agrega**:
 | Tipo | Valor exacto |
 |---|---|
 | Tabla | `producto_grupo` (`id`, `nombre_display`, `marca_normalizada` nula, `tamano_valor` nulo, `tamano_unidad` nula, `multiplo` (1 si no es multipaquete; `DECISIÓN PROPUESTA` #17), `variantes` (texto, `''` si no hay; `DECISIÓN PROPUESTA` #22), `resto_normalizado`). Sin `categoria_id` (decisión 14: llega con HU-03) |
-| Claves opcionales del JSON de comercios | `marcas` (lista de textos; decisión 15), `terminosGenericos` (lista de textos) y `variantes` (objeto; sección D; `DECISIÓN PROPUESTA` #21) |
+| Claves opcionales del JSON de comercios | `marcas` (lista de textos; decisión 15), `terminosGenericos` (lista de textos), `variantes` (objeto; sección D; `DECISIÓN PROPUESTA` #21) y `palabrasVacias` (lista de textos; v5, `DECISIÓN PROPUESTA` #31) |
 | Parámetro en AWS | `/comparador/{entorno}/UMBRAL_SIMILITUD` (decisión 16) |
 | Valores de `tamano_unidad` | `ml`, `g`, `u` |
 | Columna nueva de `publicacion` | `nombre_normalizado` |
@@ -326,6 +374,10 @@ mensaje `"Actualización diaria terminada"`). HU-02 solo **agrega**:
 | 25 | La presentación comercial (lata, botella, sachet, caja, bolsa) es una dimensión del diccionario de variantes | La decisión 20 la nombra; el multipaquete ya se resuelve con `multiplo` | Aprobada (humano, 2026-12-08) |
 | 17 | Un multipaquete se reconoce por `N x <tamaño>`, `xN` o `pack N`; `producto_grupo.multiplo` guarda N (1 si no es multipaquete) y entra en la clave de candidatos. "6 unidades" sin tamaño por unidad **no** es multipaquete | La decisión 12 pide que un multipaquete sea otro producto, pero `tamano_unidad` solo admite `ml`, `g`, `u` | Aprobada (humano, 2026-12-08) |
 | 18 | Marca inferida: la de la web gana; si hay varias en la lista gana la de texto más largo; se busca por palabras completas normalizadas; una lista `marcas` inválida es error de configuración | La decisión 15 no fija cómo se compara la lista con el nombre | Aprobada (humano, 2026-12-08) |
+| 28 | **Regla de palabras y números (v5):** con los dos restos con contenido, se agrupa solo si tienen el mismo conjunto de palabras (quitando `palabrasVacias`) y la misma lista de números. Después se aplica `similarity()` contra el umbral, como antes | Con datos reales, una palabra distinta da una similitud de 0.76 a 0.87, y "6 porciones" contra "10 porciones" da 0.83. El umbral no separa esos casos de los correctos (sección S) | **Pendiente (humano)** |
+| 29 | Multipaquete escrito con una palabra: `twopack` = 2, `tripack` = 3, `fourpack` = 4, `sixpack` = 6. También cuenta `paquete N` junto a un tamaño por unidad. El número va a `multiplo`, igual que en la decisión 17 | Con datos reales, "Sixpack Leche Gloria 390g" quedó en el mismo grupo que la lata suelta | **Pendiente (humano)** |
+| 30 | Un **envase** (`presentacion`) que está en un solo producto **no** lo hace distinto, y no cuenta en el resto. Dos envases distintos (lata contra botella) sí lo hacen distinto. Ajusta la decisión 24 solo para esta dimensión | Los comercios suelen omitir el envase: "Arroz Superior Paisana Bolsa 5kg" contra "Arroz Superior Paisana 5kg" | **Pendiente (humano)** |
+| 31 | Clave opcional `palabrasVacias` (lista de textos) en el JSON de comercios, con el valor inicial de la sección D. Si es inválida, es un error de configuración. "sin" **no** es palabra vacía | La regla 28 necesita ignorar "de", "con", "y"…, y `CLAUDE.md` prohíbe escribir listas de configuración en el código | **Pendiente (humano)** |
 
 ### Decisiones del humano (respuestas a la v1)
 
@@ -350,7 +402,32 @@ mensaje `"Actualización diaria terminada"`). HU-02 solo **agrega**:
 
 ## Preguntas abiertas para el humano
 
-Ninguna para construir: el humano aprobó el contrato completo, con los valores iniciales de la
+
+**Abiertas en la v5 (bloquean la construcción):**
+
+1. **¿Qué pasa con los grupos que ya existen?** La decisión 7 dice que una publicación conserva su
+   `grupo_id` para siempre, así que los grupos mal formados de `comparador_dev`, y de producción
+   cuando haya, no se corrigen solos.
+   - **(a) Recomendada.** Un comando nuevo, `npm run db:reagrupar`, que vacía `grupo_id`, borra los
+     grupos que quedan sin publicaciones y vuelve a agrupar con la regla v5, por comercio y en lotes,
+     sin bloquear tablas. Contra: cambian los `id` de algunos productos, y un enlace guardado a
+     `/producto/{id}` puede dar 404.
+   - **(b)** Solo los datos nuevos usan la regla v5, y los grupos actuales quedan como están.
+   - **(c)** Se vacía la base y se vuelve a scrapear. Sirve en local, porque no hay producción.
+2. **¿Cuántos falsos negativos se aceptan?** En `comparador_dev` hay 1629 pares de publicaciones de
+   comercios distintos que hoy están en el mismo grupo. Con la regla v5, **881 siguen juntos y 748 se
+   separan**: quedan 635 grupos con comparación y se separan 167. La mayoría de las separaciones son
+   correctas: sabores, porciones, *sixpack* contra unidad, "light". Una minoría separa al mismo
+   producto escrito de otra forma: "atún en aceite" y "en aceite vegetal", "aceite capilar" y
+   "aceite". Estos casos se corrigen agregando la palabra al diccionario (`terminosGenericos` o
+   `palabrasVacias`), sin cambiar código. ¿Se acepta ese costo (principio "ante la duda no se
+   agrupa")?
+
+**Fuera de este contrato:** el ADR-0005 dice que la decisión la toma `similarity()`. La v5 pone antes
+una regla dura, así que el ADR-0005 necesita una enmienda (ARCH o humano). No bloquea al TESTER ni
+al DEV si el humano aprueba la decisión 28.
+
+**De la v4:** el humano aprobó el contrato completo, con los valores iniciales de la
 sección D tal como están escritos (sin agregar los cinco rubros como genéricos, sin `original` como
 "sin variante" y con la presentación comercial como variante). Quedan **fuera de este contrato**,
 sin bloquear a TESTER ni DEV:
@@ -368,3 +445,4 @@ sin bloquear a TESTER ni DEV:
 | v2 (rev.) | 2026-12-08 | El ADR-0005 se mantiene: se compara el resto del nombre (decisión 20, reemplaza a la 11). G1 queda bloqueado (pregunta 1) | Decisión del humano | Humano |
 | v3 | 2026-12-08 | Estrategia híbrida del ADR-0005 enmendado: algoritmo en 7 pasos, claves duras con `multiplo` y variantes, secciones V, E y D, G1 desbloqueado, índices y columnas ajustados, decisión 20 reemplazada, decisiones propuestas 21–25 | Decisión del humano (enmienda del ADR-0005, resolución del conflicto con el criterio 2) | Humano (decisión 20 y propuestas 1–10, 17, 18 y 21–25) |
 | v4 | 2026-12-08 | R7: qué cuenta `publicacionesAgrupadas` y `gruposCreados`; G6 sin orden fijo de comercios; decisiones 26 y 27 | Preguntas 2 y 3 del TESTER (informe `TESTER-HU-02.md`) | Humano |
+| v5 (borrador) | 2026-12-09 | Regla de palabras y números iguales (sección S, decisión 28), multipaquetes escritos con una palabra (decisión 29), envase presente en uno solo (decisión 30), `palabrasVacias` (decisión 31) y preguntas 1 y 2 | Calidad con datos reales: grupos mezclados en `comparador_dev` (612, 1079, 67) y la comparación de HU-04 los muestra como un mismo producto | Pendiente (humano) |
