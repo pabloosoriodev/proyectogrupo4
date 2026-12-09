@@ -30,7 +30,7 @@ function erroresContraOpenapi(ruta, status, cuerpo) {
   const Ajv2020 = require('ajv/dist/2020').default;
   const ajv = new Ajv2020({ strict: false, allErrors: true });
   const validar = ajv.compile({
-    $id: `urn:openapi:${ruta}:${status}`,
+    $id: `https://openapi.local/${encodeURIComponent(ruta)}/${status}`,
     components: openapi().components,
     allOf: [esquemaDeRespuesta(ruta, status)],
   });

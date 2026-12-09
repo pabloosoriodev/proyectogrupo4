@@ -23,6 +23,7 @@ const {
   producto,
   respuestaDeBusqueda,
   botonesConTexto,
+  enlacesConTexto,
   selectorRotulado,
   opcionesDe,
   campoDeBusqueda,
@@ -208,16 +209,16 @@ describe('página /buscar de la web', () => {
       expect(textoDe()).not.toMatch(/\bkm\b|País|Distancia/i);
     });
 
-    test('[J13] cada tarjeta muestra "Comparar precios" y pulsarlo no hace nada', async () => {
-      const antes = api.peticiones.length;
-      const url = window.location.href;
+    test('[G1, J13] cada tarjeta muestra "Comparar precios" como un enlace a /productos/<id> (ya no es un botón sin acción)', () => {
+      const enlaces = enlacesConTexto(TEXTOS.comparar);
 
-      pulsar(botonesConTexto(TEXTOS.comparar)[0]);
-      await esperar(ESPERA_SIN_PETICIONES_MS);
-
-      expect(botonesConTexto(TEXTOS.comparar)).toHaveLength(12);
-      expect(api.peticiones).toHaveLength(antes);
-      expect(window.location.href).toBe(url);
+      expect(enlaces).toHaveLength(12);
+      expect(enlaces.map((enlace) => new URL(enlace.href, window.location.href).pathname)).toEqual(
+        doce.map(({ id }) => `/productos/${id}`),
+      );
+      expect(
+        botonesConTexto(TEXTOS.comparar).filter((boton) => boton.tagName === 'BUTTON'),
+      ).toEqual([]);
     });
   });
 
