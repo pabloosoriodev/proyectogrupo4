@@ -1,68 +1,75 @@
 {
-  "version": 2,
   "skills": {
     "crear-guardrail": {
-      "source": "adminoryslabs/Armory",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/crear-guardrail/SKILL.md",
-      "computedHash": ""
+      "source": "adminoryslabs/Armory",
+      "sourceType": "github"
     },
     "deploy-pass": {
-      "source": "adminoryslabs/Armory",
       "commit": "59ae527a898469fe7d683f074f38e353419c60a7",
-      "sourceType": "github",
+      "computedHash": "01dba43133a08c11afb2c4779f8bdf456560abadfaeb8ce66713e20c210e601f",
       "skillPath": "skills/deploy-pass/SKILL.md",
-      "computedHash": "01dba43133a08c11afb2c4779f8bdf456560abadfaeb8ce66713e20c210e601f"
+      "source": "adminoryslabs/Armory",
+      "sourceType": "github"
     },
     "escribir-contrato": {
-      "source": "adminoryslabs/Armory",
       "commit": "1c8815531abbc5481d65dbe2c2b49432d09adf9a",
-      "sourceType": "github",
+      "computedHash": "1a16b3810290fee1483ce4bffa0055329dfc1c876f470f9480f6805bff8f0611",
       "skillPath": "skills/escribir-contrato/SKILL.md",
-      "computedHash": "1a16b3810290fee1483ce4bffa0055329dfc1c876f470f9480f6805bff8f0611"
+      "source": "adminoryslabs/Armory",
+      "sourceType": "github"
     },
     "generar-tech-design": {
-      "source": "adminoryslabs/Armory",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/generar-tech-design/SKILL.md",
-      "computedHash": ""
+      "source": "adminoryslabs/Armory",
+      "sourceType": "github"
     },
     "init-agent": {
-      "source": "adminoryslabs/Armory",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/init-agent/SKILL.md",
-      "computedHash": ""
+      "source": "adminoryslabs/Armory",
+      "sourceType": "github"
     },
     "invoke-agent": {
-      "source": "adminoryslabs/Armory",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/invoke-agent/SKILL.md",
-      "computedHash": ""
+      "source": "adminoryslabs/Armory",
+      "sourceType": "github"
+    },
+    "playwright-e2e-test": {
+      "commit": "59ae527a898469fe7d683f074f38e353419c60a7",
+      "computedHash": "e5918404d13fadfb3ef87237ad7eb681f45cc834d957776c5072845caa93a617",
+      "skillPath": "skills/playwright-e2e-test/SKILL.md",
+      "source": "adminoryslabs/Armory",
+      "sourceType": "github"
     },
     "preparar-sprint0": {
-      "source": "adminoryslabs/Armory",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/preparar-sprint0/SKILL.md",
-      "computedHash": ""
+      "source": "adminoryslabs/Armory",
+      "sourceType": "github"
     },
     "revision-adversarial": {
-      "source": "adminoryslabs/Armory",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/revision-adversarial/SKILL.md",
-      "computedHash": ""
+      "source": "adminoryslabs/Armory",
+      "sourceType": "github"
     },
     "security-pass": {
-      "source": "adminoryslabs/Armory",
       "commit": "59ae527a898469fe7d683f074f38e353419c60a7",
-      "sourceType": "github",
+      "computedHash": "0c353821d3d5f6907bf8ffaa8cab6358753eef4c86b42b4ce248cfb750330fa6",
       "skillPath": "skills/security-pass/SKILL.md",
-      "computedHash": "0c353821d3d5f6907bf8ffaa8cab6358753eef4c86b42b4ce248cfb750330fa6"
+      "source": "adminoryslabs/Armory",
+      "sourceType": "github"
     },
     "veredicto": {
-      "source": "adminoryslabs/Armory",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/veredicto/SKILL.md",
-      "computedHash": ""
+      "source": "adminoryslabs/Armory",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
