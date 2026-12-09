@@ -89,5 +89,21 @@ Ninguna.
 - **Base de pruebas compartida:** dos corridas de integración simultáneas contra `comparador_test` se
   pisan. Mientras no haya aislamiento, se corre una a la vez. Para arreglarlo de fondo haría falta
   una base por corrida o datos que no choquen, y eso es un ítem propio del TESTER.
-- **Integrar `main` antes del PR:** la rama sale de `0a0d410` y `main` ya tiene HU-04 (PR #12), con
-  una migración de índice. Antes del PR se integra `main` y se repiten las pruebas.
+
+## Integración con `main` (HU-04)
+
+El 2026-12-09 el LEAD integró `main` (`b8444a6`, HU-04, PR #12) en la rama con el merge `abd6a06`, sin
+conflictos. Con autorización del humano, aplicó en `comparador_test` y `comparador_dev` la migración
+de HU-04 `1796900000000_publicacion-grupo-idx`, que solo crea un índice con `CONCURRENTLY`. El índice
+quedó válido en las dos bases.
+
+Se repitió todo en un clon limpio de `abd6a06`, con Node 22.23.4:
+
+| Comando | Resultado |
+|---|---|
+| `npm ci`, `npm run lint`, `npm run build`, `sam validate --lint`, `npm audit --omit=dev` | código 0 |
+| `npm run test` | 14 suites, **141 pasan y 1 omitida** (F3) |
+| `npm run test:integration` (una sola corrida) | 24 suites, **401/401** |
+| Bundle de RDS en los artefactos | `infra/dist/api`, `infra/dist/scraper` y las 4 funciones (Health, Orquestador, Productos y Scraper) |
+
+La entrega 3 sigue en verde junto con HU-04.
