@@ -281,12 +281,12 @@ fallan):
 
 | # | Gate | Estado al 2026-12-09 | Responsable |
 |---|---|---|---|
-| G-A | Entrega 3 de DEPLOY-01 (TLS a RDS con verificación del certificado) fusionada en `main`. Sin ella la conexión real a RDS falla | Pendiente: rama `feature/deploy-01-entrega-3` (veredicto verde 401/401) sin PR | Humano: PR y merge |
+| G-A | Entrega 3 de DEPLOY-01 (TLS a RDS con verificación del certificado) fusionada en `main`. Sin ella la conexión real a RDS falla | **Cumplido (2026-12-09):** PR #17 fusionado en `main` (`4577527`) | Humano |
 | G-B | `sam` instalado y `sam --version` responde | **Cumplido (2026-12-09):** SAM CLI 1.174.1 en `C:/Program Files/Amazon/AWSSAMCLI/bin` y en el PATH de la máquina | Humano |
 | G-C | Node **22.23.4** activo (`.nvmrc`) | Pendiente: la máquina tiene v24.21.0 | Humano (`nvm use`) |
 | G-D | Perfil `AGENT-DEVELOPER-DMC` válido, con permisos de despliegue y limitado a `us-east-2` (`sts get-caller-identity` y revisión de sus políticas, solo lectura, con autorización) | **Parcial (2026-12-09).** `AGENT-DEVELOPER-DMC` y `dmc-deploy-dev` resuelven al mismo usuario IAM `AGENT-DEVELOPER` (cuenta `467763720710`). Primer sondeo de solo lectura en `us-east-2`: `AccessDenied` en todo. **Segundo sondeo, tras ampliar permisos el humano: responden sin error** `cloudformation:ListStacks` (0 stacks), `ec2:DescribeVpcs`, `rds:DescribeDBInstances` (0 instancias), `ssm:DescribeParameters` (0 parámetros) y `s3:ListAllMyBuckets` (0 buckets). **Lectura confirmada; escritura y límite de región NO verificados** (las consultas de políticas de IAM siguen sin probarse tras el cambio) | Humano (administrador): confirmar que la política concede crear recursos y que está limitada a `us-east-2`. La escritura solo se prueba de verdad en el changeset de `deploy:dev` |
 | G-E | VPC por defecto en `us-east-2` y alerta de Budgets (condiciones de "Entorno dev") | **VPC: cumplida (2026-12-09)**, `vpc-0aa45978dcee9e109` es la VPC por defecto de `us-east-2`. **Budgets: pendiente** (el perfil no tiene permiso de comprobarlo o no se consultó) | Humano |
-| G-F | `db/setup-aws.sql` versionado: usuarios `comparador_api`, `comparador_scraper` y `comparador_migraciones` con los mismos `GRANT` mínimos que `db/setup-local.sql` (SEC-06) | Contrato `CONTRATO-DEPLOY-02` v2 **aprobado (2026-12-09)**. Pendiente: lo escribe el DEV y el TESTER, con veredicto | DEV y TESTER |
+| G-F | `db/setup-aws.sql` versionado: usuarios `comparador_api`, `comparador_scraper` y `comparador_migraciones` con los mismos `GRANT` mínimos que `db/setup-local.sql` (SEC-06) | **Cumplido (2026-12-09):** `CONTRATO-DEPLOY-02` v2.1, veredicto verde (`informes/VEREDICTO-DEPLOY-02.md`, 28/28). Falta fusionar la rama `feature/deploy-02`. Sin verificar contra el RDS real | LEAD (PR) |
 
 **Gates añadidos para `prod`** (no bloquean `dev`):
 - `CorsAllowedOrigin` no puede contener `localhost` en el segundo despliegue (SEC-07).
