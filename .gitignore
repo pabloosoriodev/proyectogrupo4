@@ -14,6 +14,8 @@ web/dist/
 # Pruebas y logs
 coverage/
 *.log
+tests/e2e/playwright-report/
+tests/e2e/test-results/
 
 # Claude Code: junction local a .agents/skills (crear con: mklink /J .claude\skills .agents\skills)
 .claude/skills/

@@ -12,6 +12,8 @@ module.exports = [
       'infra/dist/**',
       'web/dist/**',
       'coverage/**',
+      'tests/e2e/playwright-report/**',
+      'tests/e2e/test-results/**',
       'docs/**',
       'dashboard/**',
       '.claude/**',
