@@ -98,6 +98,44 @@ No hubo devolución al DEV.
   `HORAS_PRECIO_VIGENTE=24`. No se agregaron para no afectar las pruebas «sin definir».
 - **Orden de los PRs:** el de HU-03 (#9) debe aceptarse antes que el de HU-04, que sale de su rama.
 
+## Reverificación sobre `main` y con datos reales (2026-12-09)
+
+El PR #12 ya está **mergeado en `main`** (`b8444a6`). Se repitió la verificación sobre lo que realmente quedó en `main`,
+en un `git clone` limpio fuera de OneDrive, con **Node v22.23.4 / npm 10.9.9** y SAM CLI 1.174.1.
+
+| Comando (clon limpio de `main`) | Resultado |
+|---|---|
+| `npm ci` | código 0 |
+| `npm run lint` | código 0 |
+| `npm run test` | 12 suites, **131 pasan y 1 omitida** (F3 de DEPLOY-01) |
+| `npm run test:integration` | 22 suites, **381/381** |
+| `npm run build` | "Build Succeeded" |
+| `sam validate --lint --template-file infra/template.yaml` | "is a valid SAM Template" |
+| `npm audit --omit=dev` | 0 vulnerabilidades |
+
+Total: **512 pruebas pasan**, igual que en el veredicto original.
+
+**Contra datos reales.** Se ejecutó `npm run scrape:local` contra las webs reales de Wong, Plaza Vea y Metro (1 petición por
+segundo, 3 intentos, `robots.txt`, `User-Agent` `ComparadorPreciosBot/0.1`) en una base aparte (`comparador_real`): 3 comercios
+en verde, 0 fallidos y DLQ vacía; 1.412 precios y 955 productos agrupados, 263 de ellos en dos o más comercios. Se llamó a
+`GET /v1/productos/{id}/precios` para esos **263 productos** (563 filas de comercio, 148 con oferta) y se comprobó:
+
+| Invariante del contrato | Incumplimientos |
+|---|---|
+| Un solo elemento por comercio (C1) | 0 |
+| Orden por `precioComparacion` y, con empate, por comercio (B4, B5) | 0 |
+| `precioComparacion` = oferta si existe, si no el regular; la oferta es menor que el regular (B3) | 0 |
+| Exactamente los 7 campos del contrato (B2) | 0 |
+| `url` con `http://` o `https://` (B8, G10) | 0 |
+| `fechaCaptura` en ISO 8601 UTC (B6) | 0 |
+| `actualizadoHoy` verdadero para datos recién capturados (B7) | 0 |
+| `id` inexistente, `abc` y `99999999999999999999` | 404 «Producto no encontrado.» |
+
+**Observación nueva (arnés de pruebas).** Las dos pruebas del DoD 14 (`tests/unit/conexionSsl.test.js`) se niegan a correr si
+algo ya escucha en `localhost:3000` (por ejemplo un `npm run dev` abierto): el mensaje pide detener ese proceso. No es un
+defecto del código; con el arnés en otro puerto (`TEST_API_URL=http://localhost:3199`) pasan todas. Conviene recordarlo al
+correr las pruebas con un servidor de desarrollo abierto.
+
 ## NO VERIFICADO (para decisión humana)
 
 1. **La página en un navegador real** (solo jest y jsdom).
