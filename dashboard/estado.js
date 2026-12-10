@@ -3,7 +3,7 @@ window.ESTADO = {
     nombre: "Comparador de precios entre comercios/supermercados",
     fecha: "2026-12-10",
     demoDay: "",
-    fuentesUsadas: "repo (rama main en GitHub, 16d4d12), GitHub PRs #1–#25 (gh), informes/VEREDICTO-*.md, Jira KAN (KAN-1 a KAN-4, KAN-7, KAN-8), docs/cambios/CAMBIO-01 a 03",
+    fuentesUsadas: "repo (rama main en GitHub, 740fd8e), GitHub PRs #1–#33 (gh), informes/VEREDICTO-*.md (19), Jira KAN (KAN-1 a KAN-4, KAN-7, KAN-8; todas Finalizada), docs/cambios/CAMBIO-01 a 03, AWS en solo lectura (stack comparador-dev, logs del scraper, API de dev, límites de Lambda)",
     equipo: []
   },
   hus: [
@@ -21,7 +21,7 @@ window.ESTADO = {
       claveJira: "KAN-2", urlJira: "https://grupo4aifirst.atlassian.net/browse/KAN-2",
       pr: { numero: 24, url: "https://github.com/pabloosoriodev/proyectogrupo4/pull/24", estado: "fusionado" },
       veredicto: "verde",
-      noVerificado: 3,
+      noVerificado: 1,
       bloqueadaPor: ["HU-01"]
     },
     {
@@ -30,7 +30,7 @@ window.ESTADO = {
       claveJira: "KAN-3", urlJira: "https://grupo4aifirst.atlassian.net/browse/KAN-3",
       pr: { numero: 9, url: "https://github.com/pabloosoriodev/proyectogrupo4/pull/9", estado: "fusionado" },
       veredicto: "verde",
-      noVerificado: 4,
+      noVerificado: 3,
       bloqueadaPor: ["HU-01"]
     },
     {
@@ -39,7 +39,7 @@ window.ESTADO = {
       claveJira: "KAN-4", urlJira: "https://grupo4aifirst.atlassian.net/browse/KAN-4",
       pr: { numero: 12, url: "https://github.com/pabloosoriodev/proyectogrupo4/pull/12", estado: "fusionado" },
       veredicto: "verde",
-      noVerificado: 4,
+      noVerificado: 1,
       bloqueadaPor: ["HU-02", "HU-03"]
     }
   ],
@@ -50,17 +50,18 @@ window.ESTADO = {
     { id: "CAMBIO-03", titulo: "Preparación del primer despliegue a dev y perfil dmc-deploy-dev", decision: "ahora", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/docs/cambios/CAMBIO-03-primer-despliegue-dev.md" }
   ],
   funcionaHoy: [
-    { texto: "Se obtienen los precios de Wong, Plaza Vea y Metro desde sus webs (en local), con reintentos y cola de errores si una web falla", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-01.md" },
+    { texto: "El entorno de desarrollo está desplegado en AWS (stack comparador-dev, región us-east-2, 22 recursos): la API responde y llega a la base de datos con conexión cifrada y usuarios de permisos mínimos", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-DEPLOY-DEV-PASO5.md" },
+    { texto: "En AWS, el scraping real cargó 886 productos de Wong (298), Plaza Vea (300) y Metro (288), sin errores y con la cola de fallos vacía", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-DEPLOY-DEV-PASO6.md" },
+    { texto: "El usuario busca un producto por nombre, marca o modelo y ve los resultados en soles; la API de dev devuelve, por ejemplo, 221 resultados para «leche», 20 por página", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-03.md" },
+    { texto: "El usuario compara el precio de un producto entre los comercios y ve cuál es el más barato, con la fecha de captura de cada precio", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-04.md" },
+    { texto: "El recorrido completo buscar → comparar funciona en un navegador real contra la API real de dev (prueba E2E, 6 de 6 corridas)", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/TESTER-VERIFICACION-POSTERIOR.md" },
+    { texto: "Las búsquedas y la comparación responden rápido: el 95 % de las peticiones tarda menos de 0,4 s (búsqueda) y 0,6 s (precios), sin contar la conexión", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-VERIFICACION-POSTERIOR.md" },
     { texto: "El mismo producto de distintos comercios queda agrupado, sin mezclar tamaños, sabores ni versiones (por ejemplo, la torta de 6 y la de 10 porciones van aparte)", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-02-V5.md" },
-    { texto: "Los grupos ya guardados se pueden rehacer con la regla nueva (npm run db:reagrupar) sin detener la web", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/pull/25" },
-    { texto: "El usuario busca un producto por nombre, marca o modelo y ve los resultados en soles", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-03.md" },
-    { texto: "El usuario compara el precio de un producto entre los comercios y ve cuál es el más barato", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-04.md" },
-    { texto: "El recorrido completo buscar → comparar funciona en un navegador real (prueba E2E)", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-E2E-BUSCAR-COMPARAR.md" },
-    { texto: "La infraestructura de AWS está lista para desplegar (plantilla válida, conexión cifrada a la base, usuarios con permisos mínimos), aún sin desplegar", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-DEPLOY-01-E3.md" }
+    { texto: "El scraping está programado para correr solo cada día a las 06:00 (hora de Lima) en el entorno de desarrollo (programador activo)", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-DEPLOY-DEV-PASO6.md" }
   ],
   rubrica: [
     { criterio: "1 · Especificación", autoevaluacion: null, evidencia: [
-      { texto: "PRD v1.2 (reglas de negocio y registro de cambios)", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/PRD.md" },
+      { texto: "PRD (reglas de negocio y registro de cambios)", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/PRD.md" },
       { texto: "Historias de usuario HU-01 a HU-04", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/hus" },
       { texto: "Historias y tareas en Jira (KAN)", url: "https://grupo4aifirst.atlassian.net/issues?jql=project%20%3D%20KAN%20ORDER%20BY%20key%20ASC" },
       { texto: "Contratos observables por unidad (HU-01 a HU-04, DEPLOY-01, DEPLOY-02)", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/contratos" },
@@ -68,10 +69,10 @@ window.ESTADO = {
     ] },
     { criterio: "2 · Arquitectura y decisiones", autoevaluacion: null, evidencia: [
       { texto: "Technical Design Document", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/TECH-DESIGN.md" },
-      { texto: "ADRs 0001–0012 (ADR-0005 enmendado por HU-02 v5)", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/adrs" },
+      { texto: "ADRs 0001–0012", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/adrs" },
       { texto: "Contrato de la API (openapi.yaml)", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/openapi.yaml" },
       { texto: "Diagramas de arquitectura", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/docs/diagramas" },
-      { texto: "Plan de despliegue y gates", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/DEPLOY-PLAN.md" },
+      { texto: "Plan de despliegue, gates y registro de ejecución a dev", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/DEPLOY-PLAN.md" },
       { texto: "Security pass", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/SECURITY-REPORT.md" }
     ] },
     { criterio: "3 · Construcción con agentes", autoevaluacion: null, evidencia: [
@@ -79,24 +80,29 @@ window.ESTADO = {
       { texto: "Mapa de propiedad de rutas por rol (CLAUDE.md)", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/CLAUDE.md" },
       { texto: "Encargos del LEAD a TESTER y DEV", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/encargos" },
       { texto: "Informes de entrega de TESTER y DEV", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/informes" },
-      { texto: "PRs #1 a #25 (todos fusionados)", url: "https://github.com/pabloosoriodev/proyectogrupo4/pulls?q=is%3Apr" }
+      { texto: "PRs #1 a #33 (todos fusionados)", url: "https://github.com/pabloosoriodev/proyectogrupo4/pulls?q=is%3Apr" }
     ] },
     { criterio: "4 · Evidencia y calidad", autoevaluacion: null, evidencia: [
-      { texto: "12 veredictos en verde con evidencia por punto", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/informes" },
+      { texto: "19 veredictos del LEAD con evidencia por punto", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/informes" },
+      { texto: "Despliegue a dev en 6 pasos, con smoke tests y scraping real en AWS", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-DEPLOY-DEV-PASO6.md" },
+      { texto: "Verificación posterior de los NO VERIFICADO de HU-01 a HU-04 (E2E, p95, conexiones, migración, Docker)", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-VERIFICACION-POSTERIOR.md" },
       { texto: "Veredicto HU-02 v5 (integración 466/466 y verificación con datos reales)", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-02-V5.md" },
       { texto: "Pruebas de caja negra (unitarias, integración y E2E)", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/tests" }
     ] }
   ],
   huecos: [
-    { texto: "No hay nada desplegado en AWS: todo lo que depende de AWS real sigue NO VERIFICADO (aceptado por el humano). El gate G-D (permisos de escritura del perfil) está parcial", criterio: "C4", dueno: "", fecha: "" },
-    { texto: "Los NO VERIFICADO de HU-01 a HU-04 están aceptados por el humano, pero no comprobados (AWS, navegador real, rendimiento p95)", criterio: "C4", dueno: "", fecha: "" },
-    { texto: "La prueba E2E no se volvió a correr después de HU-02 v5 (falta el navegador de Playwright en esta máquina)", criterio: "C4", dueno: "", fecha: "" },
-    { texto: "El modo Docker de las pruebas de DEPLOY-02 no se verificó después del cambio a psql nativo", criterio: "C4", dueno: "", fecha: "" },
-    { texto: "No hay pipeline de CI: las pruebas se corren a mano", criterio: "C4", dueno: "", fecha: "" },
-    { texto: "Plaza Vea respondió HTTP 500 a la búsqueda «azúcar» el 2026-12-10 (quedó en la cola de errores)", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "Solo está desplegado el entorno dev (stack comparador-dev); no hay despliegue a producción", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "La cuota de Lambda de la cuenta es de 10 ejecuciones concurrentes (consultada en AWS hoy). Con 20 peticiones concurrentes a dev, 4 de 92 respondieron 503, y prod no puede desplegarse con la reserva actual de 10, 10, 3 y 1", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "Gates abiertos para prod: CORS sin localhost (SEC-07), revisión humana de ADR-0003 (base expuesta a internet, SEC-01) y etiqueta vX.Y.Z en main (hoy no hay ninguna)", criterio: "C2", dueno: "", fecha: "" },
+    { texto: "NO VERIFICADO abiertos tras la verificación posterior: que el programador dispare solo (primer disparo el 2026-12-11 a las 06:00 Lima), el límite de peticiones y robots.txt contra las webs reales, si ListPrice es el precio tachado de cada web, las 24 conexiones estimadas a la base (solo aritmética: la cuota impide medirlas) y la concurrencia reservada, que en dev vale 0", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "Calidad de la agrupación con datos reales: sin diccionarios de marcas, términos genéricos y variantes algún producto muestra el comercio como marca (por ejemplo «Wong») y hay grupos que pueden mezclar productos", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "Desde la red donde se midió, ~10 % de las conexiones a API Gateway esperan 10 s (dos IP no responden); conviene probar la demo desde otra red", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "Plaza Vea respondió HTTP 500 a la búsqueda «azúcar» el 2026-12-10 en una corrida local (quedó en la cola de errores local); la corrida en AWS no tuvo errores", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "No hay pipeline de CI: las pruebas se corren a mano (no existe la carpeta .github)", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "El programador del scraping (06:00 Lima) está activo en dev y la base de datos de dev está encendida, así que ambos generan costo mientras no se decida detenerlos", criterio: "C2", dueno: "", fecha: "" },
     { texto: "Punto abierto 1 del PRD (filtro por distancia en km) sin resolver", criterio: "C1", dueno: "", fecha: "" },
     { texto: "No existen AGENTS.md ni docs/puertas.md en main", criterio: "C2", dueno: "", fecha: "" },
-    { texto: "La rama chore/entrega-demo-day (otra máquina) toca .agents/** y skills-lock.json, rutas solo del LEAD o humano", criterio: "C3", dueno: "", fecha: "" }
+    { texto: "La rama chore/entrega-demo-day (otra máquina) toca .agents/**, skills-lock.json y dashboard/estado.js, rutas solo del LEAD o humano", criterio: "C3", dueno: "", fecha: "" }
   ],
   dejoFuera: []
 };
