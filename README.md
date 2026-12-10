@@ -104,4 +104,3 @@ verse entre ellos. Cada unidad terminó con un veredicto con evidencia en `infor
 - `informes/` — entregas y veredictos
 - `DEPLOY-PLAN.md` — plan, gates y registro del despliegue
 - `SECURITY-REPORT.md` — revisión de seguridad
-- `docs/DEMO.md` — guion de la demo
