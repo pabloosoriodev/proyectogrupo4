@@ -44,3 +44,8 @@ sin bajar Jest y sin romper nada de lo que estaba en verde.
 
 - Los `overrides` fuerzan versiones mayores que Jest 30 no declara. Conviene quitarlos cuando Jest
   publique versiones corregidas.
+
+## Cierre (2026-12-09)
+
+- **Mergeado a `main`** con el PR #4.
+- **El NO VERIFICADO 1 quedó comprobado:** con `node-pg-migrate` 9 se aplicaron después migraciones nuevas sin problemas. Por ejemplo, la del índice de HU-04 (`db/migrations/1796900000000_publicacion-grupo-idx.js`), el 2026-12-09, en `comparador_test` y `comparador_dev`.

@@ -103,5 +103,13 @@ veredicto. El despliegue real a AWS queda fuera de HU-02 (decisión 13 de HU-01)
 
 ## Para cerrar
 
+> **Superado:** ver «Cierre (2026-12-09)» al final. Este texto se conserva tal como se escribió al dictar el veredicto.
+
 El LEAD abre el PR con la matriz en la descripción **cuando el humano acepte los NO VERIFICADO y
 revise las decisiones del DEV**. No se hizo push ni merge.
+
+## Cierre (2026-12-09)
+
+- **Mergeado a `main`** con el PR #6. El humano aceptó los NO VERIFICADO y las decisiones del DEV el 2026-12-08 (está en la descripción del PR) y lo confirmó el 2026-12-09.
+- **El NO VERIFICADO 3 (calidad con datos reales) se comprobó después y no se cumple.** Con los datos de `comparador_dev` hay grupos que mezclan productos distintos. Por ejemplo, el grupo 612 junta tortas de 6, 10 y 16 porciones. Bajar o subir el umbral no lo arregla.
+- Se corrige en la **v5 del contrato** (`contratos/CONTRATO-HU-02.md`, PR #19, aprobada el 2026-12-09): regla de palabras y números y comando `npm run db:reagrupar`. Está en construcción en `feature/hu-02-v5` y tendrá su propio veredicto.

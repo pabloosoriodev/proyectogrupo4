@@ -93,6 +93,15 @@ Sin hallazgos.
 
 ## Para cerrar
 
+> **Superado:** ver «Cierre (2026-12-09)» al final. Este texto se conserva tal como se escribió al dictar el veredicto.
+
 Entrega 2 lista. Sigue la entrega 3 (sección I: TLS a RDS con verificación). El primer despliegue
 real queda bloqueado hasta que esa entrega esté en verde y el humano cumpla las condiciones previas
 de AWS. No se hizo push ni merge.
+
+## Cierre (2026-12-09)
+
+- **Mergeado a `main`** con el PR #7.
+- **La decisión 23** (las respuestas a las preguntas del TESTER de arriba) quedó **aprobada** por el humano el 2026-12-08, en la v3.3 del contrato (PR #11).
+- **La entrega 3** (TLS a RDS con verificación del certificado) quedó construida y en verde (`VEREDICTO-DEPLOY-01-E3.md`, PR #17). Con eso, el NO VERIFICADO 2 queda comprobado en local. Contra RDS real sigue sin verificarse, como el resto del punto 1.
+- **Los NO VERIFICADO 1, 3 y 4 quedan aceptados por el humano** (confirmado el 2026-12-09). Se verán en el primer despliegue a `dev`, que se autoriza aparte (`DEPLOY-PLAN.md`).

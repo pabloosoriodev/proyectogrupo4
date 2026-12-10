@@ -109,5 +109,13 @@ Ninguno propio de la entrega 1. Queda fuera de esta unidad el **despliegue real 
 
 ## Para cerrar
 
+> **Superado:** ver «Cierre (2026-12-09)» al final. Este texto se conserva tal como se escribió al dictar el veredicto.
+
 Entrega 1 lista. La entrega 2 (D, G, H: RDS, S3, CloudFront y `deploy:dev`/`deploy:prod`) empieza
 con el humano aceptando este veredicto y los NO VERIFICADO. No se hizo push ni merge.
+
+## Cierre (2026-12-09)
+
+- **Mergeado a `main`** con el PR #7 (entregas 1 y 2).
+- **Las tres preguntas del TESTER** (B3, E1 y A5) quedaron en la **v3.1** del contrato. Son aclaraciones sin cambio de comportamiento, aprobadas por el humano el 2026-12-08 (ver el changelog de `contratos/CONTRATO-DEPLOY-01.md`).
+- El humano aceptó este veredicto, y la entrega 2 se construyó y aprobó (`VEREDICTO-DEPLOY-01-E2.md`).

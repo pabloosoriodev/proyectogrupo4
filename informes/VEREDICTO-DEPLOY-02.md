@@ -47,3 +47,10 @@ Ninguna (vuelta 0). Las dos preguntas del DEV y la observación del TESTER se re
 ## Consecuencia para el despliegue
 
 Con este veredicto queda cumplido el gate **G-F**. Siguen abiertos G-A, G-C, G-D (escritura y región) y G-E (Budgets).
+
+## Cierre (2026-12-09)
+
+- **Mergeado a `main`** con el PR #20.
+- **Los 6 NO VERIFICADO quedan aceptados por el humano** (confirmado el 2026-12-09). El 1 se verá en el paso 2 del despliegue a `dev`.
+- **Hallazgo posterior al veredicto:** el arnés de estas pruebas (`tests/helpers/baseDeploy02.js`) solo funciona con Docker, porque ejecuta `psql` dentro del contenedor `comparador-pg-test`. En la máquina del humano, que usa PostgreSQL 16 nativo, la integración de `main` `fb49185` da **401 en verde y 28 en rojo**. Los 28 son los de `tests/integration/deploy02/`, con `NO EJECUTADA: … spawnSync docker ENOENT`. No es un error del código: el veredicto se dictó en la otra máquina, con Docker.
+- **Corrección encargada** al TESTER el 2026-12-09: `encargos/ENCARGO-TESTER-DEPLOY-02-PSQL-NATIVO.md`, en `feature/hu-02-v5`. Pide que el arnés acepte también `psql` nativo, sin cambiar los casos. Se verifica en el veredicto de HU-02 v5.
