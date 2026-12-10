@@ -112,4 +112,36 @@ Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO6.md`. Ejecutada por el LEAD con a
 |---|---|---|
 | 1. AWS desplegado (Scheduler, colas, DLQ, IAM, Parameter Store) | 🟡 verificado en parte | Orquestador y scraper corrieron en AWS: cola y DLQ en 0, permisos IAM y lectura de `/comercios` correctos. **Abierto:** que el Scheduler dispare solo (primer disparo 2026-12-11 06:00 Lima) y la DLQ con un fallo forzado |
 | 2. Webs reales | 🟢 verificado en dev; límite y `robots.txt` 🟡 en local | Wong 298, Plaza Vea 300 y Metro 288 productos, 0 logs de error, DLQ en 0. El límite de 2 peticiones por segundo y `robots.txt` pasan en local: `scrapingResponsable.test.js` 12/12 (D1, D1b a D1d, D2, D3), corrido por el TESTER y repetido por el LEAD. **Abierto:** no se midió contra las webs reales ni desde la Lambda en AWS (cuenta también el encolado de SQS) |
-| 3. `ListPrice` = precio tachado de cada web | 🔴 abierto | Requiere comparar productos con oferta contra su página en un navegador |
+| 3. `ListPrice` = precio tachado de cada web | 🟢 verificado en una muestra de 9 | Ver «Verificación de `ListPrice`» abajo: 9 de 9 productos con oferta coinciden con lo que muestra la web |
+
+### Verificación de `ListPrice` (2026-12-10, navegador real)
+
+El LEAD, con autorización del humano, buscó en la API de dev 35 publicaciones con oferta (Metro 10, Wong 13,
+Plaza Vea 12), eligió 3 por comercio y abrió cada página de producto en Chromium (Playwright), una por una
+y con 3 s de pausa. Comparó el `precioRegular` y el `precioOferta` guardados con los precios que muestra la web.
+
+| Comercio | Producto | Guardado (regular / oferta) | La web muestra | Coincide |
+|---|---|---|---|---|
+| Metro | Botella Krea de Leche 1 L (id 320) | 9.99 / 5.90 | «Precio regular» tachado S/ 9.99 y «Precio Online» S/ 5.90 (−41 %) | 🟢 |
+| Metro | Arroz Extra Costeño 5 kg (id 399) | 24.90 / 23.90 | precio de lista S/ 24.90 y vigente S/ 23.90 (−4 %) | 🟢 |
+| Metro | Arroz Extra Gran Chalán 5 kg (id 416) | 25.10 / 23.90 | precio de lista S/ 25.10 y vigente S/ 23.90 (−5 %) | 🟢 |
+| Wong | Botella Krea de Leche 1 L (id 320) | 9.99 / 5.90 | precio de lista S/ 9.99 y vigente S/ 5.90 (−41 %) | 🟢 |
+| Wong | Leche Condensada Nestlé 180 g (id 566) | 4.90 / 3.90 | precio de lista S/ 4.90 y vigente S/ 3.90 (−20 %) | 🟢 |
+| Wong | Leche Condensada Gloria 393 g (id 299) | 7.10 / 5.90 | precio de lista S/ 7.10 y vigente S/ 5.90 (−17 %) | 🟢 |
+| Plaza Vea | Crema de Leche Nestlé 300 g (id 22) | 10.90 / 9.90 | «Precio Regular» tachado S/ 10.90 y «Precio Online» S/ 9.90 (−9 %) | 🟢 |
+| Plaza Vea | Leche en Polvo Gloria 800 g (id 65) | 36.50 / 36.20 | «Precio Regular» tachado S/ 36.50 y «Precio Online» S/ 36.20 | 🟢 |
+| Plaza Vea | Arroz Extra Bell's 10 kg (id 126) | 34.90 / 34.50 | «Precio Regular» tachado S/ 34.90 y «Precio Online» S/ 34.50 (−1 %) | 🟢 |
+
+**Qué demuestra:** en los tres comercios, `ListPrice` es el precio regular que la web muestra como precio de
+lista, y `Price` es el precio vigente. La diferencia con el porcentaje de descuento de la propia web también
+cuadra en los casos con porcentaje visible.
+
+**Límites de esta verificación:**
+- Es una muestra de 9 de 35 productos con oferta (3 por comercio), no una revisión completa.
+- El tachado se comprobó visualmente en capturas de Metro (id 320) y Plaza Vea (id 22). En Wong, y en el resto
+  de Metro, se comprobó por el elemento de precio de lista de la plantilla de la web (la misma plantilla VTEX
+  que Metro), no por captura.
+- Los precios guardados son de la captura del 2026-12-10 a las 07:58 UTC (02:58 hora de Lima); la
+  comparación se hizo unas horas después y los 9 seguían coincidiendo.
+- Los datos de las webs cambian a diario; esto verifica la interpretación de `ListPrice`, no que cada
+  precio futuro sea correcto.
