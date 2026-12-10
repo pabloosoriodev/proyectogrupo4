@@ -375,6 +375,14 @@ acceso para API y scraper; `db:check -- --permisos` correcto. La contraseña de 
 guarda; en una próxima migración se reaplica el script antes y después. Veredicto:
 `informes/VEREDICTO-DEPLOY-DEV-PASO3.md`.
 
-**Siguiente paso (no ejecutado, a la espera del humano):** paso 4 del orden de `dev`: cargar
-`/comparador/dev/comercios`, `UMBRAL_SIMILITUD`, `UMBRAL_BUSQUEDA`, `RESULTADOS_POR_PAGINA` y
-`HORAS_PRECIO_VIGENTE` en Parameter Store.
+**2026-12-10 — Orden de `dev`, paso 4 hecho.** Cargados en Parameter Store (`us-east-2`, tipo `String`,
+versión 1, sin sobrescribir): `UMBRAL_SIMILITUD=0.6`, `UMBRAL_BUSQUEDA=0.3`,
+`RESULTADOS_POR_PAGINA=20`, `HORAS_PRECIO_VIGENTE=24` y `/comparador/dev/comercios` (Wong, Plaza Vea y
+Metro; `limitePeticionesPorSegundo` 2; cinco búsquedas; `maxResultadosPorBusqueda` 100). Valores de
+`CONTRATO-HU-01`, `CONTRATO-HU-02`, `CONTRATO-HU-03` y `.env.example`; el JSON de comercios lo generó el
+DEV y lo aprobó el humano. Los diccionarios `marcas`, `terminosGenericos`, `variantes` y
+`palabrasVacias` quedan vacíos (la agrupación de HU-02 puede ser menos precisa hasta definirlos).
+Veredicto: `informes/VEREDICTO-DEPLOY-DEV-PASO4.md`.
+
+**Siguiente paso (no ejecutado, a la espera del humano):** paso 5 del orden de `dev`: smoke tests
+(`GET /v1/health`, `GET /v1/productos?q=...` y `GET /v1/productos/{id}/precios`).
