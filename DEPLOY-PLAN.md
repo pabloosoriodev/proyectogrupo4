@@ -393,6 +393,18 @@ SSL, las tablas migradas existen y son legibles, y la Lambda lee los parámetros
 Primera respuesta en frío de ~2,7 s (conexión a RDS). Veredicto:
 `informes/VEREDICTO-DEPLOY-DEV-PASO5.md`.
 
-**Siguiente paso (no ejecutado, a la espera del humano):** paso 6 del orden de `dev`: invocar a mano
-la Lambda orquestadora una vez y comprobar `comerciosOk` = 3 y la DLQ vacía. Hace scraping real de
-Wong, Plaza Vea y Metro y escribe en la base con `comparador_scraper`.
+**2026-12-10 — Orden de `dev`, paso 6 hecho (orquestador). `dev` queda operativo.** Con autorización del
+humano, el LEAD invocó a mano `comparador-dev-OrquestadorFunction` (`ejecucionId`
+`06c32d18-1b15-41ee-954d-9907af1618c1`): respuesta 200, sin error, `comerciosActivos` = 3. El orquestador
+solo encola un mensaje por comercio; el scraper los procesó en ~13 s: Plaza Vea 300 productos
+(293 grupos), Metro 288 (268 grupos) y Wong 298 (128 grupos), los tres "Comercio actualizado", **0 logs
+de error**, cola y DLQ en 0. Con datos reales: `GET /v1/productos?q=leche` → 200, 221 resultados
+(20 por página); `GET /v1/productos/{id}/precios` → 200 con precio, URL y `fechaCaptura`;
+`GET /v1/categorias` → 200. Cierra los `NO VERIFICADO` de los pasos 4 y 5 (escritura del scraper,
+lectura de `/comercios` y de `UMBRAL_SIMILITUD`, `precios` con un producto real). El Scheduler
+(`ScrapingSchedule`, `cron(0 6 * * ? *)`, `America/Lima`) está `ENABLED`: desde mañana el scraping
+corre solo cada día a las 06:00 (Lima). Veredicto: `informes/VEREDICTO-DEPLOY-DEV-PASO6.md`.
+
+**Siguiente paso (no ejecutado, a la espera del humano):** cierre de `dev` (decidir qué hacer con el
+RDS y el Scheduler si no se va a usar) y, para `prod`, los gates añadidos: CORS sin `localhost`
+(SEC-07), revisión de ADR-0003 (SEC-01), etiqueta `vX.Y.Z`, y confirmar la cuota de la cuenta.
