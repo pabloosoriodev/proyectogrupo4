@@ -110,7 +110,7 @@ Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO6.md`. Ejecutada por el LEAD con a
 
 | NO VERIFICADO | Estado | Evidencia |
 |---|---|---|
-| 1. AWS desplegado (Scheduler, colas, DLQ, IAM, Parameter Store) | 🟡 verificado en parte | Orquestador y scraper corrieron en AWS: cola y DLQ en 0, permisos IAM y lectura de `/comercios` correctos. **El Scheduler disparó solo** el 2026-12-10 a las 11:00:48 UTC (06:00 Lima), sin intervención: `ejecucionId` `a66b1a86-3092-42a1-ba2c-62ebc6c6bb63`, 3 de 3 comercios (Plaza Vea 300, Metro 299, Wong 299 productos), 0 errores, cola y DLQ en 0 (ver «Verificación del Scheduler» abajo). **DLQ, camino A verificado en AWS** (el scraper publica el comercio fallido en la DLQ; ver «Verificación de la DLQ» abajo). **Abierto:** el camino B, el redrive de SQS tras 3 entregas fallidas |
+| 1. AWS desplegado (Scheduler, colas, DLQ, IAM, Parameter Store) | 🟢 verificado en dev | Orquestador y scraper corrieron en AWS: cola y DLQ en 0, permisos IAM y lectura de `/comercios` correctos. **El Scheduler disparó solo** el 2026-12-10 a las 11:00:48 UTC (06:00 Lima), sin intervención: `ejecucionId` `a66b1a86-3092-42a1-ba2c-62ebc6c6bb63`, 3 de 3 comercios (Plaza Vea 300, Metro 299, Wong 299 productos), 0 errores, cola y DLQ en 0 (ver «Verificación del Scheduler» abajo). **DLQ verificada en AWS por los dos caminos** (A: el scraper publica el comercio fallido; B: SQS mueve el mensaje tras 3 entregas fallidas; ver «Verificación de la DLQ» abajo). **Limitación:** la concurrencia reservada vale 0 en dev, por la cuota de 10 de la cuenta |
 | 2. Webs reales | 🟢 verificado en dev; límite y `robots.txt` 🟡 en local | Wong 298, Plaza Vea 300 y Metro 288 productos, 0 logs de error, DLQ en 0. El límite de 2 peticiones por segundo y `robots.txt` pasan en local: `scrapingResponsable.test.js` 12/12 (D1, D1b a D1d, D2, D3), corrido por el TESTER y repetido por el LEAD. **Abierto:** no se midió contra las webs reales ni desde la Lambda en AWS (cuenta también el encolado de SQS) |
 | 3. `ListPrice` = precio tachado de cada web | 🟢 verificado en una muestra de 9 | Ver «Verificación de `ListPrice`» abajo: 9 de 9 productos con oferta coinciden con lo que muestra la web |
 
@@ -163,9 +163,9 @@ a las ~07:52 (Lima):
 **Corrección:** los apéndices anteriores decían que el primer disparo sería el 2026-12-11. Era un error del
 LEAD: no tuvo en cuenta que el programador se creó antes de las 06:00 del 10.
 
-**Sigue abierto de este punto:** el camino B de la DLQ (ver abajo).
+La DLQ se probó después por los dos caminos (ver abajo).
 
-### Verificación de la DLQ, camino A (2026-12-10, fallo forzado en AWS)
+### Verificación de la DLQ, caminos A y B (2026-12-10, fallos forzados en AWS)
 
 Un mensaje llega a la DLQ por dos caminos. El **A** es el diseño normal: si un comercio falla,
 `procesarMensaje` captura el error y el propio scraper publica `{comercio, url, motivo}` en la DLQ y da el
@@ -187,7 +187,23 @@ no pasa por el repositorio).
 configurada (antes solo se había ejercitado en local), y un comercio caído no rompe la ejecución: se
 registra y se publica con su motivo.
 
-**Sigue abierto: camino B (redrive).** No se probó. Un cuerpo inválido (que no sea JSON) haría fallar la
-invocación y SQS lo movería a la DLQ tras 3 entregas, pero con `VisibilityTimeout` de 1800 s tarda ~60 min.
-No se cambió la visibilidad de la cola para acortarlo, porque dejaría la infraestructura distinta de la
-plantilla. Queda como NO VERIFICADO para el humano.
+**Prueba del camino B** (el LEAD, con autorización del humano, enviada el 2026-12-10 a las 13:42:45 UTC):
+se envió a `ScrapingQueue` un mensaje con un cuerpo que no es JSON (`prueba-redrive: esto no es JSON valido`),
+`MessageId` `0b2ea0f1-6e7a-4848-8330-9cd0b7a8adae`. No se cambió ninguna configuración de la cola.
+
+| Paso | Resultado |
+|---|---|
+| Configuración (solo lectura) | `ScrapingQueue`: `RedrivePolicy` apunta a `ScrapingDlq` con `maxReceiveCount` 3; `VisibilityTimeout` 1800 s; el mapeo de eventos del scraper tiene `BatchSize` 1 y `ReportBatchItemFailures` |
+| Entregas fallidas | 3 invocaciones del scraper con ese `messageId`, a las 13:42:48, 14:12:48 y 14:42:48 UTC (cada 30 min), todas con `SyntaxError` y «Mensaje devuelto a la cola» |
+| Traslado a la DLQ | A las 15:13:40 UTC, **90 minutos** después del envío (la 4.ª recepción de SQS supera `maxReceiveCount` y lo mueve; no hubo una 4.ª invocación de la Lambda) |
+| Mensaje en `ScrapingDlq` | Mismo `MessageId` y mismo cuerpo; `DeadLetterQueueSourceArn` = `ScrapingQueue`; `ApproximateReceiveCount` 4 |
+| Limpieza | El LEAD leyó y borró solo ese mensaje. `ScrapingQueue` y `ScrapingDlq` quedaron en 0 (un `receive` de comprobación devolvió 0 mensajes) |
+
+**Qué demuestra:** el `RedrivePolicy` real de la cola funciona. Un mensaje que el scraper no puede procesar de
+forma inesperada se reintenta con pausas de 30 min y, tras 3 intentos, no se pierde: acaba en la DLQ.
+
+**Nota operativa:** un mensaje así tarda ~90 min en llegar a la DLQ por la visibilidad de 1800 s. Mientras
+tanto no bloquea a otros mensajes (el scraper procesa de uno en uno y el resto de la cola sigue fluyendo).
+
+**Con esto el NO VERIFICADO #1 de HU-01 queda cerrado en dev.** Sigue abierta, de HU-01, la comprobación del
+límite de 2 peticiones por segundo y `robots.txt` contra las webs reales y desde la Lambda (#2).
