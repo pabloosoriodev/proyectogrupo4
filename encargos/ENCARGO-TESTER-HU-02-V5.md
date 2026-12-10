@@ -42,4 +42,4 @@ contrato v5 (PR #19). HU-02 v4, HU-03 y HU-04 ya están en `main` con veredicto 
 
 10. **Aviso de vuelta:** al terminar, tu último mensaje empieza exactamente con
     `ENTREGA TESTER: <resumen> — informes/TESTER-HU-02-V5.md`, y se lo mandas al LEAD
-    (`proyectogrupo4-f2`).
+    (`proyectogrupo4-a9`).
