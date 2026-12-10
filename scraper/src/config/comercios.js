@@ -116,11 +116,16 @@ function parseComerciosConfig(texto, origen) {
       ? []
       : validarListaTextos(datos.terminosGenericos, 'terminosGenericos', origen);
   const variantes = datos.variantes === undefined ? {} : validarVariantes(datos.variantes, origen);
+  // HU-02 v5, decisión 31 y caso D5: clave opcional; si existe y es inválida, error que la nombra.
+  const palabrasVacias =
+    datos.palabrasVacias === undefined
+      ? []
+      : validarListaTextos(datos.palabrasVacias, 'palabrasVacias', origen);
   return {
     comercios,
     busquedas: [...new Set(busquedas)],
     maxResultadosPorBusqueda: maxResultados,
-    diccionarios: { marcas, terminosGenericos, variantes },
+    diccionarios: { marcas, terminosGenericos, variantes, palabrasVacias },
   };
 }
 

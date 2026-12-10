@@ -1,8 +1,8 @@
 # CONTRATO — HU-02 Reconocer el mismo producto por nombre similar
 
 **Tipo:** Feature
-**Versión:** v5
-**Estado:** Aprobado (v5: 2026-12-09, humano; decisiones 28 a 33)
+**Versión:** v5.1
+**Estado:** Aprobado (v5: 2026-12-09, humano; decisiones 28 a 33). Aclaraciones v5.1 (34 a 37) aprobadas el 2026-12-09
 **Origen:** [`hus/HU-02-reconocer-mismo-producto.md`](../hus/HU-02-reconocer-mismo-producto.md)
 (PRD v1.2, CAMBIO-01) · Jira [KAN-2](https://grupo4aifirst.atlassian.net/browse/KAN-2)
 
@@ -404,6 +404,10 @@ mensaje `"Actualización diaria terminada"`). HU-02 solo **agrega**:
 | 31 | Clave opcional `palabrasVacias` (lista de textos) en el JSON de comercios, con el valor inicial de la sección D. Si es inválida, es un error de configuración. "sin" **no** es palabra vacía | La regla 28 necesita ignorar "de", "con", "y"…, y `CLAUDE.md` prohíbe escribir listas de configuración en el código | Aprobada (humano, 2026-12-09) |
 | 32 | Comando `npm run db:reagrupar` que rehace los grupos existentes con la regla v5, sin bloquear tablas (sección RG). Los `id` de algunos grupos pueden cambiar | Pregunta 1 de la v5: la decisión 7 deja fijos los grupos ya formados | Aprobada (humano, 2026-12-09, opción a) |
 | 33 | Se acepta que la regla v5 deje separados algunos productos iguales escritos distinto ("atún en aceite" y "en aceite vegetal"). Se corrigen agregando la palabra a `terminosGenericos` o `palabrasVacias`, sin cambiar código | Pregunta 2 de la v5 | Aprobada (humano, 2026-12-09) |
+| 34 | **Aclaración v5.1, D4:** el nombre de la dimensión `presentacion` puede ir escrito en el código, porque lo fija la decisión 30. D4 sigue prohibiendo escribir en el código los **valores** (términos, variantes y marcas) | Pregunta 1 del DEV (v5) | Aprobada (humano, 2026-12-09) |
+| 35 | **Aclaración v5.1, decisión 29:** `twopack`, `tripack`, `fourpack` y `sixpack` cuentan como multipaquete aunque el nombre no tenga tamaño por unidad. Solo `paquete N` exige un tamaño | Pregunta 2 del DEV (v5) | Aprobada (humano, 2026-12-09) |
+| 36 | **Aclaración v5.1, RG2:** "desde cero" significa procesar por `comercio_id` ascendente y, dentro de cada comercio, por `publicacion.id` ascendente (orden determinista; la decisión 27 no lo fija para `scrape:local`) | Pregunta 3 del DEV (v5); los datos del TESTER no dependen del orden | Aprobada (humano, 2026-12-09) |
+| 37 | **Aclaración v5.1, RG1 y RG5:** `db:reagrupar` puede reusar un grupo existente (el que comparta más publicaciones) y actualizar sus columnas de `producto_grupo` como quedarían desde cero. Un grupo reusado no cuenta en `gruposCreados` ni en `gruposEliminados` | Pregunta 4 del DEV (v5) | Aprobada (humano, 2026-12-09) |
 
 ### Decisiones del humano (respuestas a la v1)
 
@@ -472,3 +476,4 @@ sin bloquear a TESTER ni DEV:
 | v3 | 2026-12-08 | Estrategia híbrida del ADR-0005 enmendado: algoritmo en 7 pasos, claves duras con `multiplo` y variantes, secciones V, E y D, G1 desbloqueado, índices y columnas ajustados, decisión 20 reemplazada, decisiones propuestas 21–25 | Decisión del humano (enmienda del ADR-0005, resolución del conflicto con el criterio 2) | Humano (decisión 20 y propuestas 1–10, 17, 18 y 21–25) |
 | v4 | 2026-12-08 | R7: qué cuenta `publicacionesAgrupadas` y `gruposCreados`; G6 sin orden fijo de comercios; decisiones 26 y 27 | Preguntas 2 y 3 del TESTER (informe `TESTER-HU-02.md`) | Humano |
 | v5 | 2026-12-09 | Regla de palabras y números iguales (sección S, decisión 28), multipaquetes escritos con una palabra (decisión 29), envase presente en uno solo (decisión 30), `palabrasVacias` (decisión 31), comando `db:reagrupar` (sección RG, decisión 32) y falsos negativos aceptados (decisión 33) | Calidad con datos reales: grupos mezclados en `comparador_dev` (612, 1079, 67) y la comparación de HU-04 los muestra como un mismo producto | Humano (2026-12-09) |
+| v5.1 | 2026-12-09 | Aclaraciones 34–37 (D4 y `presentacion`; multipaquete en una palabra sin tamaño; orden de "desde cero" en RG2; reuso de grupos en `db:reagrupar`). Sin cambio de comportamiento observable | Preguntas 1–4 del DEV (v5) | Humano (2026-12-09) |

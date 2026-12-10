@@ -19,6 +19,7 @@
     "dev:web": "npm run dev --workspace web",
     "db:check": "node db/check.js",
     "db:migrate": "node db/migrate.js",
+    "db:reagrupar": "node db/reagrupar.js",
     "scrape:local": "node scraper/src/local.js",
     "test": "jest --selectProjects unit web",
     "test:integration": "jest --selectProjects integration",

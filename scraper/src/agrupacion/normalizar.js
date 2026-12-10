@@ -17,13 +17,34 @@ const TAMANO = `(${NUMERO})\\s*(${UNIDAD})(?![a-z])`;
 
 // Decisión 17: `N x <tamaño>` (con "pack" opcional delante), `pack N` y `xN`.
 const MULTIPAQUETE_CON_TAMANO = new RegExp(
-  String.raw`(?:\bpack\s*)?(?<![\d.,])(\d+)\s*x\s*${TAMANO}`,
+  String.raw`(?:\b(?:pack|paquete)\s*)?(?<![\d.,])(\d+)\s*x\s*${TAMANO}`,
 );
 const MULTIPAQUETE_PACK = /\bpack\s*(\d+)(?![\d.,]*\d)/;
 const MULTIPAQUETE_X = new RegExp(
   String.raw`(?<![a-z\d])x\s*(\d+)(?!\d|[.,]\d|\s*(?:${UNIDAD})(?![a-z]))`,
 );
 const TAMANO_SUELTO = new RegExp(String.raw`(?<![\d.,])${TAMANO}`);
+
+// Decisión 29 (v5): multipaquete escrito con una palabra. Cuenta siempre, haya o no tamaño por
+// unidad (aclaración del LEAD). Son reglas de reconocimiento fijadas por el contrato, como las
+// unidades de la sección N, no diccionarios de configuración.
+const MULTIPAQUETE_PALABRAS = new Map([
+  ['twopack', 2],
+  ['tripack', 3],
+  ['fourpack', 4],
+  ['sixpack', 6],
+]);
+const MULTIPAQUETE_PALABRA = new RegExp(
+  String.raw`\b(${[...MULTIPAQUETE_PALABRAS.keys()].join('|')})\b`,
+);
+// Decisión 29: `paquete N` solo cuenta junto a un tamaño por unidad (se aplica si hay tamaño).
+const MULTIPAQUETE_PAQUETE = new RegExp(
+  String.raw`\bpaquete\s*(\d+)(?![\d.,]*\d)(?!\s*(?:${UNIDAD})(?![a-z]))`,
+);
+
+// Decisión 30 (v5): la dimensión de envase, nombrada por el contrato (sección D). Sus valores
+// (lata, botella...) siguen llegando solo por configuración.
+const DIMENSION_ENVASE = 'presentacion';
 
 // Sin mayúsculas ni tildes (la ñ pasa a n: "Costeño" -> "costeno").
 function sinTildes(texto) {
@@ -50,25 +71,45 @@ function extraerTamanoYMultiplo(texto) {
   let multiplo = 1;
   let tamano = { tamanoValor: null, tamanoUnidad: null };
 
+  const quitar = (coincide) =>
+    `${resto.slice(0, coincide.index)} ${resto.slice(coincide.index + coincide[0].length)}`;
+
   const conTamano = MULTIPAQUETE_CON_TAMANO.exec(resto);
   if (conTamano) {
     multiplo = Number.parseInt(conTamano[1], 10);
     tamano = aTamano(conTamano[2], conTamano[3]);
-    resto = `${resto.slice(0, conTamano.index)} ${resto.slice(conTamano.index + conTamano[0].length)}`;
+    resto = quitar(conTamano);
     return { resto, multiplo, ...tamano };
   }
+  let encontrado = false;
   for (const patron of [MULTIPAQUETE_PACK, MULTIPAQUETE_X]) {
     const coincide = patron.exec(resto);
     if (coincide) {
       multiplo = Number.parseInt(coincide[1], 10);
-      resto = `${resto.slice(0, coincide.index)} ${resto.slice(coincide.index + coincide[0].length)}`;
+      resto = quitar(coincide);
+      encontrado = true;
       break;
+    }
+  }
+  if (!encontrado) {
+    const palabra = MULTIPAQUETE_PALABRA.exec(resto);
+    if (palabra) {
+      multiplo = MULTIPAQUETE_PALABRAS.get(palabra[1]);
+      resto = quitar(palabra);
+      encontrado = true;
     }
   }
   const suelto = TAMANO_SUELTO.exec(resto);
   if (suelto) {
     tamano = aTamano(suelto[1], suelto[2]);
-    resto = `${resto.slice(0, suelto.index)} ${resto.slice(suelto.index + suelto[0].length)}`;
+    resto = quitar(suelto);
+    if (!encontrado) {
+      const paquete = MULTIPAQUETE_PAQUETE.exec(resto);
+      if (paquete) {
+        multiplo = Number.parseInt(paquete[1], 10);
+        resto = quitar(paquete);
+      }
+    }
   }
   return { resto, multiplo, ...tamano };
 }
@@ -87,12 +128,57 @@ function contieneFrase(texto, frase) {
   return ` ${texto} `.includes(` ${frase} `);
 }
 
+// "azucar=zero|presentacion=lata" -> Map { azucar => zero, presentacion => lata }.
+function aMapaVariantes(clave) {
+  return new Map(
+    clave
+      .split('|')
+      .filter(Boolean)
+      .map((par) => par.split('=')),
+  );
+}
+
+/**
+ * Paso 5 con la decisión 30 (v5): las variantes deben ser iguales, salvo el envase cuando solo uno
+ * de los dos lo tiene. Dos envases distintos no son compatibles (caso V8).
+ */
+function variantesCompatibles(claveA, claveB) {
+  if (claveA === claveB) {
+    return true;
+  }
+  const a = aMapaVariantes(claveA);
+  const b = aMapaVariantes(claveB);
+  const envaseA = a.get(DIMENSION_ENVASE);
+  const envaseB = b.get(DIMENSION_ENVASE);
+  if (envaseA !== undefined && envaseB !== undefined && envaseA !== envaseB) {
+    return false;
+  }
+  a.delete(DIMENSION_ENVASE);
+  b.delete(DIMENSION_ENVASE);
+  if (a.size !== b.size) {
+    return false;
+  }
+  for (const [dimension, valor] of a) {
+    if (b.get(dimension) !== valor) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Prepara los diccionarios de configuración (ya validados) para analizar nombres:
  * marcas: lista de textos; terminosGenericos: lista de textos;
- * variantes: { dimension: [[canonico, ...sinonimos], ...] }.
+ * variantes: { dimension: [[canonico, ...sinonimos], ...] }; palabrasVacias: lista de textos.
  */
-function crearAnalizador({ marcas = [], terminosGenericos = [], variantes = {} } = {}) {
+function crearAnalizador({
+  marcas = [],
+  terminosGenericos = [],
+  variantes = {},
+  palabrasVacias = [],
+} = {}) {
+  // Decisión 31: cada entrada normalizada puede dar varias palabras ("de la" -> "de", "la").
+  const vacias = new Set(palabrasVacias.flatMap((p) => limpiar(p).split(' ')).filter(Boolean));
   const marcasNormalizadas = [...new Set(marcas.map(limpiar).filter(Boolean))].sort(
     (a, b) => b.length - a.length,
   );
@@ -165,7 +251,22 @@ function crearAnalizador({ marcas = [], terminosGenericos = [], variantes = {} }
     };
   }
 
-  return { analizar };
+  /**
+   * Sección S (decisión 28): palabras del resto como conjunto (sin palabrasVacias) y números como
+   * lista ordenada. Cada secuencia de dígitos es un número ("14cm" -> número 14 y palabra "cm").
+   */
+  function firma(restoNormalizado) {
+    const numeros = restoNormalizado.match(/\d+/g) ?? [];
+    const palabras = new Set(
+      restoNormalizado
+        .replace(/\d+/g, ' ')
+        .split(' ')
+        .filter((palabra) => palabra !== '' && !vacias.has(palabra)),
+    );
+    return `${[...palabras].sort().join(' ')}#${numeros.join(' ')}`;
+  }
+
+  return { analizar, firma };
 }
 
-module.exports = { crearAnalizador, limpiar };
+module.exports = { crearAnalizador, limpiar, variantesCompatibles };

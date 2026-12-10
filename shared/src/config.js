@@ -105,6 +105,11 @@ function getScrapingLocalConfig() {
   };
 }
 
+// HU-02 v5: npm run db:reagrupar solo necesita el JSON de comercios (diccionarios), no la DLQ.
+function getComerciosConfigPath() {
+  return readRequired('COMERCIOS_CONFIG_PATH');
+}
+
 // HU-02: umbral de similitud (ADR-0010). Un número entre 0 y 1; vacío o ausente cuenta como falta.
 function parseUmbralSimilitud(texto, origen = 'la variable de entorno UMBRAL_SIMILITUD') {
   const valor = typeof texto === 'string' ? texto.trim() : '';
@@ -191,6 +196,7 @@ module.exports = {
   getApiConfig,
   getScrapingConfig,
   getScrapingLocalConfig,
+  getComerciosConfigPath,
   getOrquestadorAwsConfig,
   getScraperAwsConfig,
   parseUmbralSimilitud,

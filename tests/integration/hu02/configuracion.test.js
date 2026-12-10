@@ -144,12 +144,14 @@ describe('[HU-02] configuración', () => {
     beforeAll(exigirBaseHu02);
     beforeEach(partirDeBaseLimpiaHu02);
 
+    // v5 (U1 ajustado): el par debe tener las mismas palabras y números (sección S). Se usa el
+    // de S6; el par de la v4 ("extra grande" contra "extra fino") ya no se agrupa con ningún umbral.
     describe('[U1] el umbral decide', () => {
-      const A = { nombre: 'Arroz Costeño Extra Grande 1 kg', marca: 'Costeño' };
-      const B = { nombre: 'Arroz Costeño Extra Fino 1 kg', marca: 'Costeño' };
+      const A = { nombre: 'Filete de Atún Primor 140g', marca: 'Primor' };
+      const B = { nombre: 'Filete Atún Primor 140g', marca: 'Primor' };
 
       test('con el umbral por debajo de la similitud se agrupan; por encima quedan en grupos distintos, sin tocar código', async () => {
-        const valor = await similitud('arroz extra grande', 'arroz extra fino');
+        const valor = await similitud('filete de atun', 'filete atun');
         // Similitud intermedia: ni cerca de 0 ni de 1, para que el margen de ±0.05 sea válido.
         expect(valor).toBeGreaterThan(0.2);
         expect(valor).toBeLessThan(0.9);
@@ -162,6 +164,11 @@ describe('[HU-02] configuración', () => {
 
         const encima = await agruparPar(ctx, A, B, { umbral: (valor + 0.05).toFixed(3) });
         esperarGruposDistintos(encima.a, encima.b);
+        // `resto_normalizado` es del grupo: en grupos distintos, cada uno guarda el de su producto. El
+        // margen vale si su similitud queda entre los dos umbrales.
+        const real = await similitud(encima.a.resto_normalizado, encima.b.resto_normalizado);
+        expect(real).toBeGreaterThan(valor - 0.05);
+        expect(real).toBeLessThan(valor + 0.05);
       });
 
       test('el umbral es estricto: con restos idénticos (similitud 1) y UMBRAL_SIMILITUD = 1 no se agrupan ("supera" es estrictamente mayor)', async () => {

@@ -192,10 +192,12 @@ describe('[HU-02] agrupación', () => {
       expect(String(fila.grupo_id)).toBe(menor);
     });
 
-    test('[G9] sin marca (brand vacío y sin marca inferible), mismo tamaño y nombres casi iguales → marca nula y mismo grupo', async () => {
+    // v5: G9 pide restos con las mismas palabras y números (sección S). El par de la v4
+    // ("Galleta" contra "Galletas") ya no cumple la regla 28 y se reemplazó.
+    test('[G9] sin marca (brand vacío y sin marca inferible), mismo tamaño, mismas palabras y similitud > umbral → marca nula y mismo grupo', async () => {
       const nombreA = 'Galleta Soda Clasica 200 g';
-      const nombreB = 'Galletas Soda Clasica 200 g';
-      expect(await similitud('galleta soda clasica', 'galletas soda clasica')).toBeGreaterThan(0.6);
+      const nombreB = 'Galleta Clasica Soda 200 g';
+      expect(await similitud('galleta soda clasica', 'galleta clasica soda')).toBeGreaterThan(0.6);
 
       const { a, b } = await agruparPar(ctx, { nombre: nombreA }, { nombre: nombreB });
 
@@ -214,13 +216,14 @@ describe('[HU-02] agrupación', () => {
       esperarGruposDistintos(a, b);
     });
 
-    test('[G9c] misma marca y sin tamaño reconocible, nombres casi iguales → tamaño nulo y mismo grupo', async () => {
-      expect(await similitud('mayonesa clasica', 'mayonesas clasica')).toBeGreaterThan(0.6);
+    // v5: igual que G9, el par de la v4 ("Mayonesa" contra "Mayonesas") se reemplazó.
+    test('[G9c] misma marca, sin tamaño reconocible, mismas palabras y similitud > umbral → tamaño nulo y mismo grupo', async () => {
+      expect(await similitud('mayonesa clasica', 'clasica mayonesa')).toBeGreaterThan(0.6);
 
       const { a, b } = await agruparPar(
         ctx,
         { nombre: 'Mayonesa Clasica', marca: 'Alacena' },
-        { nombre: 'Mayonesas Clasica', marca: 'Alacena' },
+        { nombre: 'Clasica Mayonesa', marca: 'Alacena' },
       );
 
       for (const fila of [a, b]) {
