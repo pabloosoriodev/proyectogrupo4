@@ -114,3 +114,15 @@ de las 1749 peticiones cayó dentro de esa ventana.
 3. Con la confirmación del humano, el LEAD ejecuta `db:reagrupar` sobre `comparador_dev` y revisa los
    grupos 612, 1079 y 67, además de la comparación de HU-04.
 4. KAN-2 pasa a Finalizada.
+
+## Cierre (2026-12-10)
+
+- **Mergeado a `main`** con el PR #24 (`16d4d12`). La sección "Verificación posterior con datos
+  reales" llegó a `main` en este PR aparte, porque se subió después del merge.
+- **Decisión del humano sobre los NO VERIFICADO:**
+  - **Verificados:** el 1, el 3 y el 5, más el 4 en local (ver la sección anterior).
+  - **Aceptado sin verificar:** el 2.
+  - **Siguen abiertos:** el modo Docker del arnés de DEPLOY-02 y AWS real, que se verán en la otra
+    máquina y en el primer `deploy:dev`.
+- `comparador_dev` ya está reagrupado con la regla v5.
+- KAN-2 pasa a Finalizada.
