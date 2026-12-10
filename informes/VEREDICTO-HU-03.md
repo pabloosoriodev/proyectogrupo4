@@ -126,13 +126,28 @@ Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO5.md` y `VEREDICTO-DEPLOY-DEV-PASO
 |---|---|---|
 | 2. Rendimiento p95 < 1 s | 🟢 verificado en dev | Petición (sin conectar): p50 0,176 s, **p95 0,392 s**, p99 0,684 s. `ProductosFunction` en AWS: p50 28 ms, p95 150 ms, máximo 2,1 s (arranque en frío con conexión a la base) |
 | 2. Calidad con datos reales | 🟢 verificado | Medido por el LEAD sobre 683 grupos de dev: **0 mezclas erróneas en 75 grupos con varios comercios**; el recall con Plaza Vea pasó de ~33–47 % a ~72–98 % tras cargar el diccionario de envases (`variantes.presentacion`) y reagrupar. Detalle y límites en `informes/VEREDICTO-CALIDAD-AGRUPACION.md` |
-| 3. Lo que depende de AWS | 🟢 verificado, salvo la concurrencia (⚪ aceptada) | `ProductosFunction` desplegada; lee `UMBRAL_BUSQUEDA` y `RESULTADOS_POR_PAGINA` (`porPagina` = 20). **Aceptado por el humano el 2026-12-10:** la concurrencia reservada vale 0 en dev (el PR #38 que la devuelve está en espera) y se verifica en el primer despliegue con reservas; ver `informes/VEREDICTO-ACEPTACION-NO-VERIFICADOS.md` |
+| 3. Lo que depende de AWS | 🟢 verificado | `ProductosFunction` desplegada; lee `UMBRAL_BUSQUEDA` y `RESULTADOS_POR_PAGINA` (`porPagina` = 20). **Concurrencia reservada verificada el 2026-12-10** tras `deploy:dev` (PR #38; changeset revisado y ejecutado con autorización del humano; el stack quedó `UPDATE_COMPLETE`): `get-function-concurrency` devuelve 10 / 10 / 3 / 1 y la cuenta queda con 976 de 1000 ejecuciones sin reservar. **La reserva se aplica de verdad:** bajo una ráfaga de 20 usuarios sin pausa, `ProductosFunction` llegó a **10 ejecuciones concurrentes** (su tope) y tuvo 194 *throttles* (503), sin un solo error de Lambda. Con tráfico realista (8 usuarios, 579 peticiones) todas respondieron 200, con p95 de 163 ms. Ver «Hallazgo (2026-12-10, tras desplegar las reservas)» abajo |
 | 1. La web en un navegador real | 🟢 verificado | E2E (Playwright, Chromium) de buscar y comparar contra la API real de dev: 6/6 corridas del TESTER y 1/1 repetida por el LEAD. Comprueba forma y orden (`S/ x.xx`, de menor a mayor, el más barato destacado), no importes ni nombres. No mide la calidad de los grupos |
-| 4. 24 de ~80 conexiones | 🟡 verificado en parte, ⚪ aceptado como aritmética | DEV (`informes/DEV-VERIFICACION-CONEXIONES.md`): `max_connections` = **79** (3 reservadas). Con 20 peticiones concurrentes el pico fue de **10 conexiones de la aplicación**: 1 por instancia de Lambda, igual al tope de la cuota de cuenta (10). Margen: 66 a 68. **Aceptado por el humano el 2026-12-10:** las 24 estimadas quedan como aritmética (1 por instancia × concurrencia máxima ≤ 76), no como medición; ver `informes/VEREDICTO-ACEPTACION-NO-VERIFICADOS.md` |
+| 4. 24 de ~80 conexiones | 🟢 verificado | DEV (`informes/DEV-VERIFICACION-CONEXIONES.md`): `max_connections` = **79** (3 reservadas). Con 20 peticiones concurrentes el pico fue de **10 conexiones de la aplicación**: 1 por instancia de Lambda, igual al tope de la cuota de cuenta (10). Margen: 66 a 68. **Verificado el 2026-12-10** (`informes/DEV-VERIFICACION-24-CONEXIONES.md`): la base acepta **30 conexiones simultáneas** de `comparador_api` sin rechazar ninguna; pico de 33 sobre 76 utilizables (30 de la prueba, 1 de muestreo y 2 de la API), con 43 libres, y la API respondió 200 durante la prueba. Las 24 estimadas (10 + 10 + 3 + 1) caben con unas 52 libres. Prueba la capacidad de la base, no que las Lambdas lleguen a 24 instancias; ese tope lo fija la reserva (ver #3) |
 
 **Hallazgo (cuota de Lambda):** `aws lambda get-account-settings` confirma `ConcurrentExecutions` = 10. Con 20 peticiones concurrentes, 4 de 92 respondieron **503** y CloudWatch registró 37 *throttles* de `ProductosFunction` en 15 minutos. Las cuatro funciones comparten esas 10 ejecuciones. Es un riesgo de disponibilidad (la API y el scraper compiten; en una demo con varias personas a la vez puede devolver 503) y de `prod`, que tiene la misma cuota. Se resuelve pidiendo un aumento en Service Quotas.
 
-**Actualización (2026-12-10):** AWS aprobó el aumento. `get-account-settings` devuelve ahora `ConcurrentExecutions` = 1000. Queda pendiente devolver `dev` a las reservas 10 / 10 / 3 / 1 (hoy valen 0) para verificar la concurrencia reservada y medir las 24 conexiones estimadas con más de 10 concurrentes; ver `DEPLOY-PLAN.md`.
+**Actualización (2026-12-10):** AWS aprobó el aumento. `get-account-settings` devuelve ahora `ConcurrentExecutions` = 1000. `dev` volvió a las reservas 10 / 10 / 3 / 1 (PR #38) y se verificaron la concurrencia reservada y las 24 conexiones; ver `DEPLOY-PLAN.md`.
+
+**Hallazgo (2026-12-10, tras desplegar las reservas):** el tope de 10 de `ProductosFunction` hace que una
+ráfaga de más de 10 peticiones simultáneas reciba 503 (la reserva está para proteger las conexiones a la base).
+Con 20 usuarios sin pausa hubo 7.195 peticiones: 1.011 respondieron 200, 5.979 un 429 (el límite de la API,
+20 por segundo y ráfaga de 40, que es lo que protege el despliegue) y 205 un 503 (194 *throttles* de la Lambda de
+productos). La web pide categorías y productos a la vez (el E2E registró 3 peticiones por pantalla), así que
+unos 4 usuarios abriendo la pantalla en el mismo instante ya pueden superar las 10 ejecuciones. La base tiene
+margen para más: se probaron 30 conexiones simultáneas con 43 libres, de modo que subir la reserva de
+Productos hasta ~30 (30 + 10 + 3 + 1 = 44 de 76) no pondría en riesgo la base. Es una decisión del humano y del
+arquitecto: los valores 10 / 10 / 3 / 1 se fijaron el 2026-11-26 pensando en una cuota de 10.
+
+**Decisión del humano (2026-12-10):** subir la reserva de `ProductosFunction` a 30 **en `dev`**. El DEV prepara el
+cambio en `infra/samconfig.toml` (sección `[dev]`, sin desplegar aún) y el despliegue seguirá su propio changeset
+con autorización. **`prod` no se toca ahora:** es infraestructura de producción y su reserva se decidirá más
+adelante, junto con sus gates.
 
 **Nota de método:** el p95 no cuenta el establecimiento de la conexión TCP. En esta máquina, ~10 % de las
 conexiones esperan 10 s porque dos de las IP que devuelve el DNS de API Gateway (`13.184.66.130` y
