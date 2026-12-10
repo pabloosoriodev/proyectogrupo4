@@ -1,4 +1,4 @@
-const { limpiar } = require('./normalizar');
+const { limpiar, variantesCompatibles } = require('./normalizar');
 
 // Agrupación al guardar (HU-02, ADR-0005): asigna un producto_grupo a las publicaciones de un
 // comercio que aún no tienen. Corre dentro de la transacción del repositorio (decisión 6), así que
@@ -18,27 +18,55 @@ const SELECT_SIN_GRUPO = `
   ORDER BY id
 `;
 
-// Pasos 5 a 7 del contrato: mismas claves duras y variantes; según el resto, similitud estrictamente
-// mayor que el umbral (ambos con contenido) o ambos vacíos con marca. Gana la mayor similitud y,
-// en empate, el menor id.
-const SELECT_CANDIDATO = `
-  SELECT id
+// Pasos 5 y 6 del contrato en la base: mismas claves duras y, según el resto, similitud
+// estrictamente mayor que el umbral (ambos con contenido) o ambos vacíos con marca. Las variantes
+// (decisión 30) y la regla de palabras y números (decisión 28) se aplican en elegirCandidato.
+const SELECT_CANDIDATOS = `
+  SELECT id, variantes, resto_normalizado, similarity(resto_normalizado, $5::text) AS similitud
   FROM producto_grupo
   WHERE marca_normalizada IS NOT DISTINCT FROM $1::text
     AND tamano_valor IS NOT DISTINCT FROM $2::numeric
     AND tamano_unidad IS NOT DISTINCT FROM $3::text
     AND multiplo = $4::integer
-    AND variantes = $5::text
     AND (
-      ($6::text = '' AND resto_normalizado = '' AND $1::text IS NOT NULL)
+      ($5::text = '' AND resto_normalizado = '' AND $1::text IS NOT NULL)
       OR (
-        $6::text <> '' AND resto_normalizado <> ''
-        AND similarity(resto_normalizado, $6::text) > $7::real
+        $5::text <> '' AND resto_normalizado <> ''
+        AND similarity(resto_normalizado, $5::text) > $6::real
       )
     )
-  ORDER BY similarity(resto_normalizado, $6::text) DESC, id ASC
-  LIMIT 1
 `;
+
+/**
+ * Pasos 5 a 7 sobre candidatos que ya cumplen las claves duras, la regla del resto vacío y el
+ * umbral: descarta variantes incompatibles (decisión 30) y, con restos con contenido, los que no
+ * tienen las mismas palabras y números (decisión 28). Gana la mayor similitud y, en empate, el
+ * menor id. `candidatos` = [{ id, variantes, restoNormalizado, similitud }]. Devuelve el id o null.
+ */
+function elegirCandidato(analisis, candidatos, analizador) {
+  const firmaProducto =
+    analisis.restoNormalizado === '' ? null : analizador.firma(analisis.restoNormalizado);
+  let mejor = null;
+  for (const candidato of candidatos) {
+    if (!variantesCompatibles(analisis.variantes, candidato.variantes)) {
+      continue;
+    }
+    if (firmaProducto !== null && analizador.firma(candidato.restoNormalizado) !== firmaProducto) {
+      continue;
+    }
+    // Con los dos restos vacíos todas las similitudes son iguales: decide el menor id.
+    const similitud = Number(candidato.similitud) || 0;
+    const id = BigInt(candidato.id);
+    if (
+      mejor === null ||
+      similitud > mejor.similitud ||
+      (similitud === mejor.similitud && id < mejor.id)
+    ) {
+      mejor = { id, similitud, valor: candidato.id };
+    }
+  }
+  return mejor === null ? null : mejor.valor;
+}
 
 const INSERT_GRUPO = `
   INSERT INTO producto_grupo (
@@ -122,15 +150,19 @@ async function agruparPublicaciones(cliente, { comercioId, analizador, umbral })
       analisis.multiplo,
       analisis.variantes,
     ];
-    const { rows: candidatos } = await cliente.query(SELECT_CANDIDATO, [
-      ...claves,
+    const { rows: filasCandidatos } = await cliente.query(SELECT_CANDIDATOS, [
+      ...claves.slice(0, 4),
       analisis.restoNormalizado,
       umbral,
     ]);
-    let grupoId;
-    if (candidatos.length > 0) {
-      grupoId = candidatos[0].id;
-    } else {
+    const candidatos = filasCandidatos.map((fila) => ({
+      id: fila.id,
+      variantes: fila.variantes,
+      restoNormalizado: fila.resto_normalizado,
+      similitud: fila.similitud,
+    }));
+    let grupoId = elegirCandidato(analisis, candidatos, analizador);
+    if (grupoId === null) {
       const { rows } = await cliente.query(INSERT_GRUPO, [
         publicacion.nombre_original,
         ...claves,
@@ -152,4 +184,11 @@ async function agruparPublicaciones(cliente, { comercioId, analizador, umbral })
   return { gruposCreados, publicacionesAgrupadas: ids.length };
 }
 
-module.exports = { agruparPublicaciones };
+module.exports = {
+  agruparPublicaciones,
+  elegirCandidato,
+  tomarBloqueo,
+  primerNivel,
+  UPSERT_CATEGORIA,
+  INSERT_GRUPO,
+};
