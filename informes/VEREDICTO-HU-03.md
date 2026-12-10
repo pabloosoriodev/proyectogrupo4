@@ -132,6 +132,8 @@ Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO5.md` y `VEREDICTO-DEPLOY-DEV-PASO
 
 **Hallazgo (cuota de Lambda):** `aws lambda get-account-settings` confirma `ConcurrentExecutions` = 10. Con 20 peticiones concurrentes, 4 de 92 respondieron **503** y CloudWatch registró 37 *throttles* de `ProductosFunction` en 15 minutos. Las cuatro funciones comparten esas 10 ejecuciones. Es un riesgo de disponibilidad (la API y el scraper compiten; en una demo con varias personas a la vez puede devolver 503) y de `prod`, que tiene la misma cuota. Se resuelve pidiendo un aumento en Service Quotas.
 
+**Actualización (2026-12-10):** AWS aprobó el aumento. `get-account-settings` devuelve ahora `ConcurrentExecutions` = 1000. Queda pendiente devolver `dev` a las reservas 10 / 10 / 3 / 1 (hoy valen 0) para verificar la concurrencia reservada y medir las 24 conexiones estimadas con más de 10 concurrentes; ver `DEPLOY-PLAN.md`.
+
 **Nota de método:** el p95 no cuenta el establecimiento de la conexión TCP. En esta máquina, ~10 % de las
 conexiones esperan 10 s porque dos de las IP que devuelve el DNS de API Gateway (`13.184.66.130` y
 `18.188.204.168`) no responden desde esta red. Es un problema de la red local, no del despliegue (las
