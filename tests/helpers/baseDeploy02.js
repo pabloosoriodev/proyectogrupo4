@@ -4,8 +4,14 @@
  * Arnés de DEPLOY-02: ejecuta `db/setup-aws.sql` con `psql` contra el PostgreSQL local y observa los
  * permisos resultantes. Nunca se llama a AWS.
  *
- * - `psql` no está en el PATH de esta máquina: se usa el del contenedor local (`docker exec`), con el
- *   script por la entrada estándar. El socket del contenedor es de confianza (sin contraseña).
+ * - Dos arneses para llegar a `psql`, con el script siempre por la entrada estándar:
+ *   - **Docker** (por defecto, como siempre): el `psql` del contenedor local (`docker exec`). El
+ *     socket del contenedor es de confianza (sin contraseña).
+ *   - **Nativo:** si `DEPLOY02_PSQL` tiene la ruta de un `psql` (por ejemplo
+ *     `C:/Program Files/PostgreSQL/16/bin/psql.exe`), se conecta por TCP a `DB_HOST`/`DB_PORT`. La
+ *     contraseña de `postgres` llega SOLO del entorno (`DEPLOY02_PGPASSWORD` o `PGPASSWORD`); los
+ *     roles del arnés (`deploy02_maestro`, `deploy02_sin_permisos`) reciben una contraseña
+ *     aleatoria por corrida. Ninguna contraseña va a la línea de comandos ni a archivos.
  * - Decisión 6: el "maestro" es un rol `CREATEROLE` sin superusuario (`deploy02_maestro`), dueño de
  *   una base nueva, como lo es `comparador_admin` en RDS. `postgres` solo prepara y limpia.
  *   Además lleva `CREATEDB`, como el maestro de RDS: PostgreSQL exige `CREATEDB` para
@@ -39,12 +45,45 @@ const MARCA = 'creado por las pruebas de DEPLOY-02';
 const ROLES = Object.values(USUARIOS);
 const CLAVE_MIGRACIONES = `m${crypto.randomBytes(9).toString('hex')}`;
 
+// Arnés nativo (ver la cabecera). Sin DEPLOY02_PSQL, todo sigue como siempre (Docker).
+const PSQL_NATIVO = process.env.DEPLOY02_PSQL || '';
+const CLAVES_DEL_ARNES = Object.freeze({
+  [MAESTRO]: `a${crypto.randomBytes(12).toString('hex')}`,
+  [SIN_PERMISOS]: `a${crypto.randomBytes(12).toString('hex')}`,
+});
+
+/** Contraseña con la que el `psql` nativo entra como `usuario` (nunca se escribe en archivos). */
+function claveNativa(usuario) {
+  if (usuario === 'postgres') return process.env.DEPLOY02_PGPASSWORD || process.env.PGPASSWORD;
+  if (CLAVES_DEL_ARNES[usuario]) return CLAVES_DEL_ARNES[usuario];
+  return undefined;
+}
+
+function destinoNativo() {
+  const env = { ...leerDotEnv(), ...process.env };
+  return { host: env.DB_HOST, port: String(env.DB_PORT) };
+}
+
 function psql({ usuario, base = 'postgres', entrada, args = [] }) {
-  const resultado = spawnSync(
-    'docker',
-    ['exec', '-i', CONTENEDOR, 'psql', '-X', '-U', usuario, '-d', base, ...args],
-    { input: entrada, encoding: 'utf8', timeout: 90000 },
-  );
+  let resultado;
+  if (PSQL_NATIVO) {
+    const { host, port } = destinoNativo();
+    const env = { ...process.env, PGCLIENTENCODING: 'UTF8' };
+    delete env.PGPASSWORD;
+    const clave = claveNativa(usuario);
+    if (clave) env.PGPASSWORD = clave;
+    resultado = spawnSync(
+      PSQL_NATIVO,
+      ['-X', '-w', '-h', host, '-p', port, '-U', usuario, '-d', base, ...args],
+      { input: entrada, encoding: 'utf8', timeout: 90000, env },
+    );
+  } else {
+    resultado = spawnSync(
+      'docker',
+      ['exec', '-i', CONTENEDOR, 'psql', '-X', '-U', usuario, '-d', base, ...args],
+      { input: entrada, encoding: 'utf8', timeout: 90000 },
+    );
+  }
   if (resultado.error) throw resultado.error;
   return { codigo: resultado.status, salida: `${resultado.stdout || ''}${resultado.stderr || ''}` };
 }
@@ -97,15 +136,35 @@ function configuracionDeConexion(base) {
 
 /** Falla con un mensaje claro si falta algo del arnés (esas pruebas quedan NO EJECUTADAS). */
 function exigirArnes() {
-  const sonda = spawnSync(
-    'docker',
-    ['exec', '-i', CONTENEDOR, 'psql', '-X', '-U', 'postgres', '-Atc', 'SELECT 1'],
-    { encoding: 'utf8' },
-  );
-  if (sonda.status !== 0) {
-    throw new Error(
-      `NO EJECUTADA: no se pudo usar psql del contenedor "${CONTENEDOR}" (${sonda.stderr || sonda.error}).`,
+  if (PSQL_NATIVO) {
+    if (!claveNativa('postgres')) {
+      throw new Error(
+        'NO EJECUTADA: arnés nativo (DEPLOY02_PSQL) sin la contraseña de postgres: defina ' +
+          'DEPLOY02_PGPASSWORD o PGPASSWORD en el entorno (nunca en archivos).',
+      );
+    }
+    let sonda;
+    try {
+      sonda = psql({ usuario: 'postgres', entrada: 'SELECT 1;', args: ['-At'] });
+    } catch (error) {
+      sonda = { codigo: -1, salida: String(error) };
+    }
+    if (sonda.codigo !== 0) {
+      throw new Error(
+        `NO EJECUTADA: no se pudo usar el psql nativo "${PSQL_NATIVO}" como postgres (${sonda.salida.trim()}).`,
+      );
+    }
+  } else {
+    const sonda = spawnSync(
+      'docker',
+      ['exec', '-i', CONTENEDOR, 'psql', '-X', '-U', 'postgres', '-Atc', 'SELECT 1'],
+      { encoding: 'utf8' },
     );
+    if (sonda.status !== 0) {
+      throw new Error(
+        `NO EJECUTADA: no se pudo usar psql del contenedor "${CONTENEDOR}" (${sonda.stderr || sonda.error}).`,
+      );
+    }
   }
   const { api, scraper } = claves();
   if (!api || !scraper) {
@@ -144,6 +203,14 @@ function prepararCluster() {
     END $$;
     ${previos.map((rol) => `GRANT ${rol} TO ${MAESTRO} WITH ADMIN TRUE, INHERIT FALSE, SET FALSE;`).join('\n')}
   `);
+  if (PSQL_NATIVO) {
+    // Por TCP los roles del arnés necesitan contraseña: aleatoria en cada corrida.
+    admin(
+      Object.entries(CLAVES_DEL_ARNES)
+        .map(([rol, clave]) => `ALTER ROLE ${rol} PASSWORD ${literal(clave)};`)
+        .join('\n'),
+    );
+  }
   return previos;
 }
 
