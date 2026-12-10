@@ -3,7 +3,7 @@ window.ESTADO = {
     nombre: "Comparador de precios entre comercios/supermercados",
     fecha: "2026-12-10",
     demoDay: "",
-    fuentesUsadas: "repo (rama main en GitHub, c6e7b4a), GitHub PRs #1–#41 (gh: los 41 fusionados), informes/VEREDICTO-*.md (21), Jira KAN (KAN-1 a KAN-4, KAN-7, KAN-8; todas Finalizada), docs/cambios/CAMBIO-01 a 03, AWS en solo lectura (stack comparador-dev, logs del scraper, API de dev, Parameter Store, programador y límites de Lambda)",
+    fuentesUsadas: "repo (rama main en GitHub, bd29a0b), GitHub PRs #1–#43 (gh: los 43 fusionados), informes/VEREDICTO-*.md (21), Jira KAN (KAN-1 a KAN-4, KAN-7, KAN-8; todas Finalizada), docs/cambios/CAMBIO-01 a 03, AWS en solo lectura (stack comparador-dev, logs del scraper, API de dev, Parameter Store, programador y límites de Lambda)",
     equipo: []
   },
   hus: [
@@ -84,7 +84,7 @@ window.ESTADO = {
       { texto: "Mapa de propiedad de rutas por rol (CLAUDE.md)", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/CLAUDE.md" },
       { texto: "Encargos del LEAD a TESTER y DEV", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/encargos" },
       { texto: "Informes de entrega de TESTER y DEV", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/informes" },
-      { texto: "PRs #1 a #41 (todos fusionados)", url: "https://github.com/pabloosoriodev/proyectogrupo4/pulls?q=is%3Apr" }
+      { texto: "PRs #1 a #43 (todos fusionados)", url: "https://github.com/pabloosoriodev/proyectogrupo4/pulls?q=is%3Apr" }
     ] },
     { criterio: "4 · Evidencia y calidad", autoevaluacion: null, evidencia: [
       { texto: "21 veredictos del LEAD con evidencia por punto", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/informes" },
@@ -98,8 +98,8 @@ window.ESTADO = {
   ],
   huecos: [
     { texto: "Solo está desplegado el entorno dev (stack comparador-dev); no hay despliegue a producción", criterio: "C4", dueno: "", fecha: "" },
-    { texto: "La reserva de concurrencia de la Lambda de productos es de 10: una ráfaga de más de 10 peticiones simultáneas recibe 503 (con 20 usuarios sin pausa y 7.195 peticiones, 205 respondieron 503). La base aguanta más (30 conexiones simultáneas probadas), así que la reserva puede subir hasta ~30; el humano decidió subirla a 30 en dev (en curso, sin desplegar) y la de prod se verá más adelante junto con sus gates", criterio: "C4", dueno: "", fecha: "" },
-    { texto: "La cuota de Lambda de la cuenta era de 10 ejecuciones concurrentes y AWS la subió a 1000 (consultada en AWS hoy). Con la cuota anterior, 20 peticiones concurrentes a dev dieron 4 respuestas 503 de 92; falta repetir esa carga con la cuota nueva", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "La reserva de concurrencia de la Lambda de productos en dev es de 10 en AWS: una ráfaga de más de 10 peticiones simultáneas recibe 503 (con 20 usuarios sin pausa y 7.195 peticiones, 205 respondieron 503). El cambio a 30 ya está fusionado en main (PR #43) pero no está desplegado: AWS sigue con 10 (consultado hoy). La reserva de prod sigue en 10 y se verá más adelante junto con sus gates", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "La cuota de Lambda de la cuenta es de 1000 ejecuciones concurrentes (era de 10; consultada en AWS hoy), con 976 sin reservar tras las reservas de dev", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Gates abiertos para prod: CORS sin localhost (SEC-07; hoy el CORS apunta a localhost también en la configuración de prod), revisión humana de ADR-0003 (base expuesta a internet, SEC-01) y etiqueta vX.Y.Z en main (hoy no hay ninguna)", criterio: "C2", dueno: "", fecha: "" },
     { texto: "NO VERIFICADO sin verificar y aceptados por el humano el 2026-12-10: el límite de peticiones y robots.txt contra las webs reales, y la reagrupación a la vez que el scraper. Cada uno tiene su riesgo y qué lo cerraría en el registro de aceptación", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Sin diccionario de marcas, algún producto sin marca en la web usa el comercio como marca (por ejemplo «Wong»); quedan unos 15 productos de Plaza Vea que difieren en una palabra de su equivalente en Wong o Metro y no se agruparon, para no arriesgar mezclas", criterio: "C4", dueno: "", fecha: "" },
