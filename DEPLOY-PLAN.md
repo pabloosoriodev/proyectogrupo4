@@ -384,5 +384,15 @@ DEV y lo aprobó el humano. Los diccionarios `marcas`, `terminosGenericos`, `var
 `palabrasVacias` quedan vacíos (la agrupación de HU-02 puede ser menos precisa hasta definirlos).
 Veredicto: `informes/VEREDICTO-DEPLOY-DEV-PASO4.md`.
 
-**Siguiente paso (no ejecutado, a la espera del humano):** paso 5 del orden de `dev`: smoke tests
-(`GET /v1/health`, `GET /v1/productos?q=...` y `GET /v1/productos/{id}/precios`).
+**2026-12-10 — Orden de `dev`, paso 5 hecho (smoke tests).** Corridos por el LEAD contra la API de dev
+(`https://ulszexn7hl.execute-api.us-east-2.amazonaws.com`), solo lectura:
+`GET /v1/health` → 200 `{"status":"ok","db":"ok"}`; `GET /v1/productos?q=leche` → 200, lista vacía y
+`porPagina` 20; `GET /v1/categorias` → 200 `[]`; `GET /v1/productos/1/precios` → 404 "Producto no
+encontrado" (esperado con la base vacía). Confirman: la API llega a la base con `comparador_api` y
+SSL, las tablas migradas existen y son legibles, y la Lambda lee los parámetros de Parameter Store.
+Primera respuesta en frío de ~2,7 s (conexión a RDS). Veredicto:
+`informes/VEREDICTO-DEPLOY-DEV-PASO5.md`.
+
+**Siguiente paso (no ejecutado, a la espera del humano):** paso 6 del orden de `dev`: invocar a mano
+la Lambda orquestadora una vez y comprobar `comerciosOk` = 3 y la DLQ vacía. Hace scraping real de
+Wong, Plaza Vea y Metro y escribe en la base con `comparador_scraper`.
