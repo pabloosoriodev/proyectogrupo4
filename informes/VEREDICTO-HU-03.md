@@ -144,6 +144,11 @@ margen para más: se probaron 30 conexiones simultáneas con 43 libres, de modo 
 Productos hasta ~30 (30 + 10 + 3 + 1 = 44 de 76) no pondría en riesgo la base. Es una decisión del humano y del
 arquitecto: los valores 10 / 10 / 3 / 1 se fijaron el 2026-11-26 pensando en una cuota de 10.
 
+**Decisión del humano (2026-12-10):** subir la reserva de `ProductosFunction` a 30 **en `dev`**. El DEV prepara el
+cambio en `infra/samconfig.toml` (sección `[dev]`, sin desplegar aún) y el despliegue seguirá su propio changeset
+con autorización. **`prod` no se toca ahora:** es infraestructura de producción y su reserva se decidirá más
+adelante, junto con sus gates.
+
 **Nota de método:** el p95 no cuenta el establecimiento de la conexión TCP. En esta máquina, ~10 % de las
 conexiones esperan 10 s porque dos de las IP que devuelve el DNS de API Gateway (`13.184.66.130` y
 `18.188.204.168`) no responden desde esta red. Es un problema de la red local, no del despliegue (las
