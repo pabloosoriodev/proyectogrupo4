@@ -31,7 +31,7 @@ se integraron en esta rama sin conflictos.
 
 | Cerrado | Abierto |
 |---|---|
-| HU-03 #1 y HU-04 #1 (navegador real), HU-04 #4 (`down`), HU-02 #3 (Docker), HU-03 y HU-04 #2 (p95), HU-01 #2 en local | HU-01 #1: que el Scheduler dispare solo (primer disparo 2026-12-11 06:00 Lima) y la DLQ con un fallo forzado |
+| HU-03 #1 y HU-04 #1 (navegador real), HU-04 #4 (`down`), HU-02 #3 (Docker), HU-03 y HU-04 #2 (p95), HU-01 #2 en local | HU-01 #1: la DLQ con un fallo forzado (el Scheduler sí disparó solo el 2026-12-10 06:00 Lima; ver `VEREDICTO-HU-01.md`) |
 | HU-01 #2 en dev (3 comercios, 0 errores), HU-02 #4, HU-03 y HU-04 #3 (AWS) | HU-01 #2 contra las webs reales y desde la Lambda; HU-01 #3 (`ListPrice`); HU-03 #4 (24 conexiones, solo aritmética) |
 | | Calidad de la agrupación con datos reales (diccionarios `marcas`, `terminosGenericos`, `variantes`) |
 

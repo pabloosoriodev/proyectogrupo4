@@ -35,8 +35,8 @@
 
 ## Para tener en cuenta
 
-- El Scheduler está `ENABLED` (`cron(0 6 * * ? *)`, `America/Lima`): desde mañana el scraping corre
-  solo cada día. En dev el scraper escribe a RDS; el costo del RDS sigue corriendo.
+- El Scheduler está `ENABLED` (`cron(0 6 * * ? *)`, `America/Lima`): el scraping corre solo cada día
+  (el primer disparo automático fue el 2026-12-10 a las 06:00 Lima; ver `VEREDICTO-HU-01.md`). En dev el scraper escribe a RDS; el costo del RDS sigue corriendo.
 - Un producto muestra `marca` "Wong" (el comercio, no la marca real): sin diccionario de marcas el
   scraper usa lo que entrega la web. Es el efecto esperado de dejar `marcas` vacío.
 - Sin cambios de código, infraestructura ni base de datos. Rutas: solo `DEPLOY-PLAN.md` e
