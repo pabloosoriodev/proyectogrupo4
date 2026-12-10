@@ -405,6 +405,8 @@ lectura de `/comercios` y de `UMBRAL_SIMILITUD`, `precios` con un producto real)
 (`ScrapingSchedule`, `cron(0 6 * * ? *)`, `America/Lima`) está `ENABLED`: desde mañana el scraping
 corre solo cada día a las 06:00 (Lima). Veredicto: `informes/VEREDICTO-DEPLOY-DEV-PASO6.md`.
 
+**2026-12-10 — Hallazgo: la cuota de Lambda ya produce errores.** `aws lambda get-account-settings` confirma `ConcurrentExecutions` = 10 y `UnreservedConcurrentExecutions` = 10 (antes solo se había deducido del error de despliegue). Con 20 peticiones concurrentes a la API de dev, 4 de 92 devolvieron 503 y CloudWatch registró 37 *throttles* de `ProductosFunction`. Las cuatro funciones comparten esas 10 ejecuciones: el scraper (06:00 Lima) y la API compiten, y `prod`, en la misma cuenta, tendría el mismo límite y no podría desplegarse con la reserva 10 / 10 / 3 / 1. Se resuelve pidiendo un aumento en Service Quotas (Lambda, *Concurrent executions*). Mediciones de conexiones y de latencia en `informes/DEV-VERIFICACION-CONEXIONES.md` y en los apéndices de `informes/VEREDICTO-HU-03.md` y `HU-04.md`.
+
 **Siguiente paso (no ejecutado, a la espera del humano):** cierre de `dev` (decidir qué hacer con el
 RDS y el Scheduler si no se va a usar) y, para `prod`, los gates añadidos: CORS sin `localhost`
 (SEC-07), revisión de ADR-0003 (SEC-01), etiqueta `vX.Y.Z`, y confirmar la cuota de la cuenta.
