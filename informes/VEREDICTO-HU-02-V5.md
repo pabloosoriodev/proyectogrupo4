@@ -126,3 +126,17 @@ de las 1749 peticiones cayó dentro de esa ventana.
     máquina y en el primer `deploy:dev`.
 - `comparador_dev` ya está reagrupado con la regla v5.
 - KAN-2 pasa a Finalizada.
+
+## Verificación posterior (2026-12-10, entorno `dev` en AWS)
+
+Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO6.md`.
+
+| NO VERIFICADO | Estado | Evidencia |
+|---|---|---|
+| 4. AWS real | 🟢 verificado en dev | El scraper desplegado agrupó en AWS: 293 grupos (Plaza Vea), 268 (Metro) y 128 (Wong), sin errores |
+| 2. Reagrupación a la vez que el scraper | ⚪ aceptado sin verificar | Decisión del humano; sigue así |
+| 3. Modo Docker del arnés de DEPLOY-02 | 🔴 abierto | Esta máquina tiene ahora Docker (contenedor `comparador-pg-test`); falta correrlo |
+
+**Calidad con datos reales en AWS:** sin diccionarios `marcas`, `terminosGenericos` y `variantes`, algún
+producto muestra el comercio como marca (por ejemplo "Wong"). No se midió cuántos productos se agruparon
+entre comercios.

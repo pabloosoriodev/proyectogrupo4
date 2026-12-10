@@ -116,3 +116,21 @@ Registradas en la **v3.1** del contrato (decisión 16).
 
 HU-03 cumple el contrato y el humano aceptó las aclaraciones y los NO VERIFICADO. Las ramas están encadenadas: primero el PR
 de HU-02 (#6), luego DEPLOY-01 y por último HU-03. Nunca se hace merge ni push a `main`.
+
+## Verificación posterior (2026-12-10, entorno `dev` en AWS)
+
+Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO5.md` y `VEREDICTO-DEPLOY-DEV-PASO6.md`. Medición del LEAD:
+100 peticiones secuenciales de `GET /v1/productos?q=leche` desde Lima a `us-east-2`, con 886 productos reales.
+
+| NO VERIFICADO | Estado | Evidencia |
+|---|---|---|
+| 2. Rendimiento p95 < 1 s | 🟢 verificado en dev | Petición (sin conectar): p50 0,176 s, **p95 0,392 s**, p99 0,684 s. `ProductosFunction` en AWS: p50 28 ms, p95 150 ms, máximo 2,1 s (arranque en frío con conexión a la base) |
+| 2. Calidad con datos reales | 🔴 abierto | Hay grupos que mezclan productos y marcas vacías (ver HU-02) |
+| 3. Lo que depende de AWS | 🟢 verificado, salvo la concurrencia | `ProductosFunction` desplegada; lee `UMBRAL_BUSQUEDA` y `RESULTADOS_POR_PAGINA` (`porPagina` = 20). **No verificable en dev:** la concurrencia reservada vale 0; se verifica en prod |
+| 1. La web en un navegador real | 🔴 abierto | Falta correr la prueba E2E contra la API de dev |
+| 4. 24 de ~80 conexiones | 🔴 abierto | Falta `SHOW max_connections` y contar conexiones activas |
+
+**Nota de método:** el p95 no cuenta el establecimiento de la conexión TCP. En esta máquina, ~10 % de las
+conexiones esperan 10 s porque dos de las IP que devuelve el DNS de API Gateway (`13.184.66.130` y
+`18.188.204.168`) no responden desde esta red. Es un problema de la red local, no del despliegue (las
+Lambdas no registraron ningún timeout). Contando la conexión, el p95 total es ~10,6 s en esta máquina.
