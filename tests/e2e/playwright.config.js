@@ -15,8 +15,12 @@ module.exports = defineConfig({
   testDir: __dirname,
   testMatch: '**/*.spec.js',
   outputDir: `${__dirname}/test-results`,
+  // Contra una API remota algunas conexiones TCP esperan ~10 s (red local): los plazos se suben
+  // con E2E_TIMEOUT_MS / E2E_EXPECT_TIMEOUT_MS y los reintentos con E2E_RETRIES.
+  timeout: Number(process.env.E2E_TIMEOUT_MS) || 30000,
+  expect: { timeout: Number(process.env.E2E_EXPECT_TIMEOUT_MS) || 5000 },
   fullyParallel: false,
-  retries: 0,
+  retries: Number(process.env.E2E_RETRIES) || 0,
   reporter: [['list'], ['html', { outputFolder: `${__dirname}/playwright-report`, open: 'never' }]],
   use: {
     baseURL: process.env.BASE_URL || 'http://localhost:5173',
