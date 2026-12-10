@@ -367,5 +367,14 @@ API y scraper en Parameter Store (`SecureString`, `/comparador/dev/db/api` y `/s
 entorno. Veredicto: `informes/VEREDICTO-DEPLOY-DEV-PASO2.md`. Conexión a RDS: `DB_SSL=true` (y
 `DB_SSL_CA_PATH` para verificar el certificado).
 
-**Siguiente paso (no ejecutado, a la espera del humano):** paso 3 del orden de `dev`: snapshot de
-RDS y `npm run db:migrate` con el usuario de migraciones.
+**2026-12-10 — Orden de `dev`, paso 3 hecho.** Snapshot manual `comparador-dev-pre-migrate-20261210-0218`
+(`available`). `db:migrate` con `comparador_migraciones`, SSL con el certificado verificado (CA de
+RDS): 5 migraciones sin bloqueos ni fallos; tablas `categoria`, `comercio`, `producto_grupo` y
+`publicacion` más `pgmigrations`. Tras migrar se reaplicó `db/setup-aws.sql`: `pgmigrations` sin
+acceso para API y scraper; `db:check -- --permisos` correcto. La contraseña de migraciones no se
+guarda; en una próxima migración se reaplica el script antes y después. Veredicto:
+`informes/VEREDICTO-DEPLOY-DEV-PASO3.md`.
+
+**Siguiente paso (no ejecutado, a la espera del humano):** paso 4 del orden de `dev`: cargar
+`/comparador/dev/comercios`, `UMBRAL_SIMILITUD`, `UMBRAL_BUSQUEDA`, `RESULTADOS_POR_PAGINA` y
+`HORAS_PRECIO_VIGENTE` en Parameter Store.
