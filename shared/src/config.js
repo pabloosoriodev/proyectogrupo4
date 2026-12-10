@@ -34,12 +34,16 @@ function readPositiveInteger(name) {
 }
 
 // Conexión sin credenciales: la misma para todos los componentes (DEPLOY-01, SEC-01).
+// `sslCaPath` (DB_SSL_CA_PATH, opcional; vacía = ausente): CA con la que se verifica el certificado
+// del servidor en lugar del bundle de RDS del repositorio (DEPLOY-01, casos I2 e I3).
 function getDbConnectionConfig() {
+  const sslCaPath = process.env.DB_SSL_CA_PATH;
   return {
     host: readRequired('DB_HOST'),
     port: readPositiveInteger('DB_PORT'),
     database: readRequired('DB_NAME'),
     ssl: readBoolean('DB_SSL'),
+    sslCaPath: sslCaPath === undefined || sslCaPath.trim() === '' ? null : sslCaPath.trim(),
     connectTimeoutMs: readPositiveInteger('DB_CONNECT_TIMEOUT_MS'),
   };
 }
