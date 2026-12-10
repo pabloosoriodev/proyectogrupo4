@@ -96,3 +96,9 @@ Ninguna.
   reales.
 - **`skills-lock.json`** quedó modificado en la carpeta del proyecto por la instalación de
   `security-pass` (cambio del LEAD, fuera de este veredicto).
+
+## Cierre (2026-12-09)
+
+- **Mergeado a `main`** con el PR #3.
+- **Los 3 NO VERIFICADO quedan aceptados por el humano** (AWS desplegado, webs reales y `ListPrice`). Lo confirmó el 2026-12-09, en la revisión de veredictos.
+- SEC-01 y SEC-02 se trataron en DEPLOY-01: un usuario de base por función y throttling en la API (veredictos `VEREDICTO-DEPLOY-01-E1.md` y `-E2.md`).
