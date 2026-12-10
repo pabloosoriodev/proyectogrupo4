@@ -30,7 +30,7 @@ window.ESTADO = {
       claveJira: "KAN-3", urlJira: "https://grupo4aifirst.atlassian.net/browse/KAN-3",
       pr: { numero: 9, url: "https://github.com/pabloosoriodev/proyectogrupo4/pull/9", estado: "fusionado" },
       veredicto: "verde",
-      noVerificado: 3,
+      noVerificado: 2,
       bloqueadaPor: ["HU-01"]
     },
     {
@@ -39,7 +39,7 @@ window.ESTADO = {
       claveJira: "KAN-4", urlJira: "https://grupo4aifirst.atlassian.net/browse/KAN-4",
       pr: { numero: 12, url: "https://github.com/pabloosoriodev/proyectogrupo4/pull/12", estado: "fusionado" },
       veredicto: "verde",
-      noVerificado: 1,
+      noVerificado: 0,
       bloqueadaPor: ["HU-02", "HU-03"]
     }
   ],
@@ -95,7 +95,7 @@ window.ESTADO = {
     { texto: "La cuota de Lambda de la cuenta era de 10 ejecuciones concurrentes y AWS la subió a 1000 (consultada en AWS hoy). Con la cuota anterior, 20 peticiones concurrentes a dev dieron 4 respuestas 503 de 92; falta repetir esa carga con la cuota nueva", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Gates abiertos para prod: CORS sin localhost (SEC-07), revisión humana de ADR-0003 (base expuesta a internet, SEC-01) y etiqueta vX.Y.Z en main (hoy no hay ninguna)", criterio: "C2", dueno: "", fecha: "" },
     { texto: "NO VERIFICADO abiertos tras la verificación posterior: el límite de peticiones y robots.txt contra las webs reales, las 24 conexiones estimadas a la base (solo aritmética; con la cuota nueva ya se pueden medir) y la concurrencia reservada, que en dev vale 0 hasta volver a desplegar con las reservas originales", criterio: "C4", dueno: "", fecha: "" },
-    { texto: "Calidad de la agrupación con datos reales: sin diccionarios de marcas, términos genéricos y variantes algún producto muestra el comercio como marca (por ejemplo «Wong») y hay grupos que pueden mezclar productos", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "Sin diccionario de marcas, algún producto sin marca en la web usa el comercio como marca (por ejemplo «Wong»); quedan unos 15 productos de Plaza Vea que difieren en una palabra de su equivalente en Wong o Metro y no se agruparon, para no arriesgar mezclas", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Desde la red donde se midió, ~10 % de las conexiones a API Gateway esperan 10 s (dos IP no responden); conviene probar la demo desde otra red", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Plaza Vea respondió HTTP 500 a la búsqueda «azúcar» el 2026-12-10 en una corrida local (quedó en la cola de errores local); la corrida en AWS no tuvo errores", criterio: "C4", dueno: "", fecha: "" },
     { texto: "No hay pipeline de CI: las pruebas se corren a mano (no existe la carpeta .github)", criterio: "C4", dueno: "", fecha: "" },

@@ -420,6 +420,8 @@ y el scraper. **Pendiente en `dev`:** el stack sigue con `*ReservedConcurrency` 
 que devolverlo a 10 / 10 / 3 / 1 con un `deploy:dev` autorizado y changeset revisado, y entonces verificar
 la concurrencia reservada y medir las conexiones con más de 10 concurrentes.
 
+**2026-12-10 — Calidad de la agrupación medida y mejorada en dev.** El LEAD midió 683 grupos de dev: precisión del 100 % (0 mezclas erróneas) pero recall bajo con Plaza Vea (~33–47 %), porque `/comparador/dev/comercios` no tenía diccionarios. Con autorización del humano, el DEV subió la versión 2 del parámetro con `variantes.presentacion` (bolsa, botella, lata, caja, pote, doypack, sachet, frasco, tarro), hizo un snapshot (`comparador-dev-pre-reagrupar-20261210-1107`) y ejecutó `db:reagrupar`: 22 publicaciones reagrupadas, 0 mezclas erróneas, y el recall de Plaza Vea subió a ~72–98 %. Los próximos scrapings agrupan ya con el diccionario. Rollback: subir el JSON versión 1 y volver a reagrupar. Veredicto: `informes/VEREDICTO-CALIDAD-AGRUPACION.md`.
+
 **Siguiente paso (no ejecutado, a la espera del humano):** devolver `dev` a las reservas originales (ver
 arriba), cierre de `dev` (decidir qué hacer con el RDS y el Scheduler si no se va a usar) y, para `prod`,
 los gates que quedan: CORS sin `localhost` (SEC-07), revisión de ADR-0003 (SEC-01) y etiqueta `vX.Y.Z`.

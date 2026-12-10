@@ -137,6 +137,9 @@ Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO6.md`.
 | 2. Reagrupación a la vez que el scraper | ⚪ aceptado sin verificar | Decisión del humano; sigue así |
 | 3. Modo Docker del arnés de DEPLOY-02 | 🟢 verificado | TESTER: `DEPLOY02_PSQL=` vacío (camino `docker exec`), 3 suites, **28/28**, clúster idéntico antes y después, sin roles ni bases `deploy02_*` residuales (`informes/TESTER-VERIFICACION-POSTERIOR.md`, tarea 3) |
 
-**Calidad con datos reales en AWS:** sin diccionarios `marcas`, `terminosGenericos` y `variantes`, algún
-producto muestra el comercio como marca (por ejemplo "Wong"). No se midió cuántos productos se agruparon
-entre comercios.
+**Calidad con datos reales en AWS (actualizado el 2026-12-10):** medida en `informes/VEREDICTO-CALIDAD-AGRUPACION.md`. Antes del
+diccionario `variantes.presentacion`, Plaza Vea casi no se agrupaba con Wong/Metro (~33–47 % de recall) porque
+la regla de mismas palabras exigía la palabra de envase en ambos nombres; la precisión ya era del 100 %. Tras
+cargarlo (`/comparador/dev/comercios` versión 2) y reagrupar, 22 publicaciones se juntaron con su equivalente,
+sin ninguna mezcla errónea, y el recall de Plaza Vea subió a ~72–98 %. Sin diccionario `marcas`, algún producto
+sin marca en la web sigue usando el comercio como marca (por ejemplo «Wong»).
