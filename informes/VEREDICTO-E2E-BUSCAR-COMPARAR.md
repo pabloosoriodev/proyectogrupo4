@@ -69,4 +69,12 @@ El DEV no incluyó `skills-lock.json`, `.agents/**`, `dashboard/**` ni los `.zip
 
 ## Para cerrar
 
+> **Superado:** ver «Cierre (2026-12-09)» al final. Este texto se conserva tal como se escribió al dictar el veredicto.
+
 La unidad cumple. Queda el PR #15 para que el humano lo acepte; no se hizo merge.
+
+## Cierre (2026-12-09)
+
+- **Mergeado a `main`** con el PR #15.
+- **Los NO VERIFICADO quedan aceptados por el humano** (confirmado el 2026-12-09). Los casos que no se ven en navegador siguen cubiertos con jsdom en `tests/web/producto.test.js`.
+- La prueba no se volvió a correr tras la v5 de HU-02: en esta máquina falta instalar el navegador de Playwright.

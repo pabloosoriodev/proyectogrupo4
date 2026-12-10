@@ -250,9 +250,9 @@ despliegue de `dev`:
 - **Perfil de AWS de `dev`: `AGENT-DEVELOPER-DMC`** (decidido por el humano el 2026-12-09, que
   **reemplaza** a `dmc-deploy-dev`, indicado ese mismo día). Debe poder usar CloudFormation, RDS,
   EC2 y VPC, SSM e IAM de los roles de las Lambdas **limitado a `us-east-2`** (NO VERIFICADO: ver
-  gate G-D). **Aviso:** en CAMBIO-02 (2026-12-08) este perfil se usó solo para análisis y se vio
-  que era de solo lectura y solo RDS en `us-east-1`; si sigue así, **no alcanzará para desplegar**
-  y el humano tendrá que ampliar sus permisos antes de `deploy:dev`. Los scripts no fijan ningún
+  gate G-D). **Historia:** en CAMBIO-02 (2026-12-08) este perfil era de solo lectura y solo RDS en
+  `us-east-1`; el administrador lo amplió el 2026-12-09 y hoy lee en `us-east-2` y está denegado en
+  otras regiones (la escritura sigue sin verificar: se prueba con el changeset). Los scripts no fijan ningún
   perfil: se usa el que esté activo (`AWS_PROFILE`), así que antes de `deploy:dev` hay que activar
   `AGENT-DEVELOPER-DMC`.
 - La **alerta de AWS Budgets** del plan.
@@ -285,9 +285,14 @@ fallan):
 | G-B | `sam` instalado y `sam --version` responde | **Cumplido (2026-12-09):** SAM CLI 1.174.1 en `C:/Program Files/Amazon/AWSSAMCLI/bin` y en el PATH de la máquina | Humano |
 | G-C | Node **22.23.4** activo (`.nvmrc`) | **Cumplido (2026-12-09):** `nvm use 22.23.4` activo (hubo que crear `C:
 vm4w`, que nvm-windows necesita para el enlace); `node -v` = v22.23.4 también desde herdr | Humano |
-| G-D | Perfil `AGENT-DEVELOPER-DMC` válido, con permisos de despliegue y limitado a `us-east-2` (`sts get-caller-identity` y revisión de sus políticas, solo lectura, con autorización) | **Parcial (2026-12-09).** `AGENT-DEVELOPER-DMC` y `dmc-deploy-dev` resuelven al mismo usuario IAM `AGENT-DEVELOPER` (cuenta `467763720710`). Primer sondeo de solo lectura en `us-east-2`: `AccessDenied` en todo. **Segundo sondeo, tras ampliar permisos el humano: responden sin error** `cloudformation:ListStacks` (0 stacks), `ec2:DescribeVpcs`, `rds:DescribeDBInstances` (0 instancias), `ssm:DescribeParameters` (0 parámetros) y `s3:ListAllMyBuckets` (0 buckets). **Lectura confirmada; escritura y límite de región NO verificados** (las consultas de políticas de IAM siguen sin probarse tras el cambio) | Humano (administrador): confirmar que la política concede crear recursos y que está limitada a `us-east-2`. La escritura solo se prueba de verdad en el changeset de `deploy:dev` |
-| G-E | VPC por defecto en `us-east-2` y alerta de Budgets (condiciones de "Entorno dev") | **VPC: cumplida (2026-12-09)**, `vpc-0aa45978dcee9e109` es la VPC por defecto de `us-east-2`. **Budgets: pendiente** (el perfil no tiene permiso de comprobarlo o no se consultó) | Humano |
+| G-D | Perfil `AGENT-DEVELOPER-DMC` válido, con permisos de despliegue y limitado a `us-east-2` (`sts get-caller-identity` y revisión de sus políticas, solo lectura, con autorización) | **Parcial (resondeado el 2026-12-09, solo lectura).** Usuario IAM `AGENT-DEVELOPER`, cuenta `467763720710`. **Lectura confirmada en `us-east-2`:** CloudFormation, EC2/VPC, RDS, SSM, SQS, Lambda y Scheduler. **Límite de región confirmado para lectura:** `us-east-1` y `us-west-2` denegados. **No verificable desde este usuario:** IAM (`iam:ListRoles`, políticas de `DMCDevelopers` y `iam:SimulatePrincipalPolicy` dan `AccessDenied`). **Escritura NO VERIFICADA**; riesgo principal: `iam:CreateRole` e `iam:PassRole` para los roles `comparador-*` de las Lambdas | Humano (administrador), si quiere certeza previa. Si no, la escritura se prueba en el changeset de `deploy:dev`, que falla sin crear nada si faltan permisos |
+| G-E | VPC por defecto en `us-east-2` y alerta de Budgets (condiciones de "Entorno dev") | **Cumplida (2026-12-09).** VPC: `vpc-0aa45978dcee9e109`, por defecto en `us-east-2`. Budgets: `comparador-dev-mensual`, **5 USD/mes**, avisos por correo al 85 % real, 100 % real y 100 % pronosticado (el administrador dio `budgets:ViewBudget` al usuario; consultado en solo lectura). Nota: el umbral es 85 %, no 80 % | Humano |
 | G-F | `db/setup-aws.sql` versionado: usuarios `comparador_api`, `comparador_scraper` y `comparador_migraciones` con los mismos `GRANT` mínimos que `db/setup-local.sql` (SEC-06) | **Cumplido (2026-12-09):** `CONTRATO-DEPLOY-02` v2.1, veredicto verde (`informes/VEREDICTO-DEPLOY-02.md`, 28/28). Falta fusionar la rama `feature/deploy-02`. Sin verificar contra el RDS real | LEAD (PR) |
+
+**Estado de los gates (2026-12-09, cierre previo al primer `deploy:dev`):** G-A, G-B, G-C, G-E y G-F
+**cumplidos**; G-D **parcial** (lectura y límite de región confirmados; escritura sin verificar, se
+prueba con el changeset). **Ningún gate bloquea `deploy:dev`.** Falta la autorización explícita del
+humano para correrlo, parando en el changeset.
 
 **Gates añadidos para `prod`** (no bloquean `dev`):
 - `CorsAllowedOrigin` no puede contener `localhost` en el segundo despliegue (SEC-07).
@@ -334,4 +339,10 @@ separado**.
 
 ## Registro de ejecución y verificación
 
-Sin ejecuciones todavía.
+**2026-12-09 — Plan cerrado, `dev` sin desplegar.** Contrato `DEPLOY-02` fusionado (PR #20, veredicto
+verde 28/28) y gates revisados con consultas de solo lectura (PR #21): G-A, G-B, G-C, G-E y G-F
+cumplidos; G-D parcial. **No hay ningún recurso en AWS**: `cloudformation list-stacks` en `us-east-2`
+no muestra stacks.
+
+**Siguiente paso (no ejecutado, a la espera del humano):** `npm run deploy:dev`, con el changeset
+revisado antes de ejecutarlo; después, el orden de acciones de "Entorno `dev`".

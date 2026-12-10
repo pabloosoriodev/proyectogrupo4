@@ -158,6 +158,8 @@ Jira KAN-4 (sin conexión con Jira en la sesión) y la aceptación final del hum
 
 ## Para cerrar
 
+> **Superado:** ver «Aceptación del humano (2026-12-09)» abajo. HU-04 se mergeó con el PR #12, y su aceptación con el PR #18. Pendiente fuera del repo: pasar KAN-4 a Finalizada en Jira.
+
 HU-04 cumple el contrato. Para abrir el PR falta que el humano acepte los NO VERIFICADO y las decisiones del DEV. Al cerrar HU-04
 quedan pendientes: actualizar el ADR-0007 (`precioRegular`, `precioOferta`, `precioComparacion` y objeto `{ producto, precios }`)
 y el TECH-DESIGN (que dice `precio`), y reflejar los criterios en Jira KAN-4. No se hizo push ni merge.
