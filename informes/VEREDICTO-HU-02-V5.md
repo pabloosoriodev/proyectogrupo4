@@ -81,6 +81,32 @@ prueba.
 5. **RG6, "la API sigue respondiendo":** se observa con lecturas desde otra conexión. No se levantó
    la API durante la reagrupación.
 
+## Verificación posterior con datos reales (2026-12-10, autorizada por el humano)
+
+El humano pidió verificar los NO VERIFICADO 1, 3, 4 y 5. El 2 lo aceptó sin verificar.
+
+Antes de empezar, el LEAD respaldó en el scratchpad (fuera del repo) el `grupo_id` de las 2647
+publicaciones y la tabla `producto_grupo` de `comparador_dev`.
+
+- **Configuración usada:** los 3 comercios, los 5 términos de búsqueda, los diccionarios de la
+  sección D con sus valores iniciales y `UMBRAL_SIMILITUD` = 0.6. Se armó en el scratchpad, fuera
+  del repo, porque en el repo no hay ningún JSON con datos reales.
+
+| # | Qué se hizo | Resultado |
+|---|---|---|
+| 1 | `npm run db:reagrupar` sobre `comparador_dev` | Código 0 en ~2 s. `publicacionesReagrupadas` 493, `gruposCreados` 354, `gruposEliminados` 1. Quedaron 1801 grupos, 0 publicaciones sin grupo y 0 grupos vacíos. **Segunda corrida (RG5):** 0, 0 y 0 |
+| 1 | Grupos 612, 1079 y 67 | **612**: solo "Torta Tres Leches 10 Porciones" (Metro y Wong). Las tortas de 6 y 16 porciones y las de cada sabor quedaron en grupos propios. **1079**: solo el filete de atún sin agregado (Metro y Wong). Corvina, camarón, papaya, etc., quedaron en grupos propios. **67**: las dos formas de escribir "Leche Light sin Lactosa UHT Laive" (Plaza Vea, Metro y Wong, caso S5). "Leche sin Lactosa" (sin light) quedó aparte |
+| 1 | Comparación de HU-04 (`GET /v1/productos/{id}/precios`) | **612**: Metro S/ 37.40 y Wong S/ 49.90, las dos de 10 porciones. Antes mostraba S/ 24.90, que era la torta de 6 porciones. **67**: Plaza Vea S/ 5.20, Metro S/ 5.60 y Wong S/ 5.60. **1079**: Metro y Wong a S/ 8.90 |
+| 1 | Grupos con varios comercios | 66 grupos con 3 comercios y 691 con 2. Antes eran 87 y 566. Bajan los de 3 porque ya no se juntan productos distintos |
+| 3 | Arnés de DEPLOY-02 sin Docker | 28/28 con `psql` nativo, dentro de la integración 466/466 (arriba). El modo Docker sigue sin ejecutarse en esta máquina |
+| 4 | Scraper en local (`npm run scrape:local`, el mismo código de la Lambda) contra las webs reales | Código 0 en 12 s. Metro: 6 publicaciones agrupadas y 4 grupos nuevos. Wong: 48 y 9. **Plaza Vea falló:** su web respondió HTTP 500 a la búsqueda "azúcar" en los 3 intentos; el comercio se marcó fallido y quedó 1 entrada en la DLQ local, como dice HU-01. Después, `db:reagrupar` dio 0, 0 y 0: **el scraper agrupa igual que la regla v5 desde cero.** Total: 2701 publicaciones en 1814 grupos, 0 sin grupo |
+| 5 | La API levantada (`npm run dev:api`, usuario de solo lectura) mientras corrían las dos reagrupaciones | 1749 peticiones a búsqueda y comparación, **todas 200**. 0 errores; la más lenta tardó 129 ms |
+
+Ver la API mientras se reagrupa tiene un límite: la reagrupación duró ~2 s, así que solo una parte
+de las 1749 peticiones cayó dentro de esa ventana.
+
+**El NO VERIFICADO 4 sigue así para AWS real:** no hay nada desplegado.
+
 ## Para cerrar
 
 1. El LEAD integra `main` en la rama (PR #21 a #23, que solo cambian documentación) y abre el PR.
