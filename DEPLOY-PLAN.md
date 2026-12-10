@@ -410,6 +410,17 @@ comercios, 898 productos, 0 errores, cola y DLQ en 0 (`informes/VEREDICTO-HU-01.
 
 **2026-12-10 — Hallazgo: la cuota de Lambda ya produce errores.** `aws lambda get-account-settings` confirma `ConcurrentExecutions` = 10 y `UnreservedConcurrentExecutions` = 10 (antes solo se había deducido del error de despliegue). Con 20 peticiones concurrentes a la API de dev, 4 de 92 devolvieron 503 y CloudWatch registró 37 *throttles* de `ProductosFunction`. Las cuatro funciones comparten esas 10 ejecuciones: el scraper (06:00 Lima) y la API compiten, y `prod`, en la misma cuenta, tendría el mismo límite y no podría desplegarse con la reserva 10 / 10 / 3 / 1. Se resuelve pidiendo un aumento en Service Quotas (Lambda, *Concurrent executions*). Mediciones de conexiones y de latencia en `informes/DEV-VERIFICACION-CONEXIONES.md` y en los apéndices de `informes/VEREDICTO-HU-03.md` y `HU-04.md`.
 
-**Siguiente paso (no ejecutado, a la espera del humano):** cierre de `dev` (decidir qué hacer con el
-RDS y el Scheduler si no se va a usar) y, para `prod`, los gates añadidos: CORS sin `localhost`
-(SEC-07), revisión de ADR-0003 (SEC-01), etiqueta `vX.Y.Z`, y confirmar la cuota de la cuenta.
+**2026-12-10 — La cuota de Lambda subió de 10 a 1000.** El humano solicitó el aumento y AWS lo aprobó:
+`aws lambda get-account-settings` (perfil `AGENT-DEVELOPER-DMC`, `us-east-2`) devuelve
+`ConcurrentExecutions` = 1000 y `UnreservedConcurrentExecutions` = 1000. El usuario `AGENT-DEVELOPER` no tiene
+permiso sobre Service Quotas, así que el historial de la solicitud no se pudo consultar; el valor se leyó
+directamente de la cuenta. **Efecto:** desaparece el bloqueante de `prod` (la reserva 10 / 10 / 3 / 1 cabe y
+sobran más de 100 sin reservar, que es lo que AWS exige) y el riesgo de 503 por estrangulamiento entre la API
+y el scraper. **Pendiente en `dev`:** el stack sigue con `*ReservedConcurrency` = 0 (parche del PR #26); hay
+que devolverlo a 10 / 10 / 3 / 1 con un `deploy:dev` autorizado y changeset revisado, y entonces verificar
+la concurrencia reservada y medir las conexiones con más de 10 concurrentes.
+
+**Siguiente paso (no ejecutado, a la espera del humano):** devolver `dev` a las reservas originales (ver
+arriba), cierre de `dev` (decidir qué hacer con el RDS y el Scheduler si no se va a usar) y, para `prod`,
+los gates que quedan: CORS sin `localhost` (SEC-07), revisión de ADR-0003 (SEC-01) y etiqueta `vX.Y.Z`.
+La cuota de la cuenta ya no es un gate.

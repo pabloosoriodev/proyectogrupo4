@@ -40,6 +40,8 @@ se integraron en esta rama sin conflictos.
 1. **Cuota de Lambda = 10 confirmada** (`get-account-settings`). Con 20 peticiones concurrentes hubo 4 de 92
    respuestas 503 y 37 *throttles*. La API y el scraper compiten por esas 10 ejecuciones, y `prod` tiene el
    mismo límite. Pedir el aumento en Service Quotas.
+   **Actualización (2026-12-10):** AWS aprobó el aumento a **1000** ejecuciones concurrentes; este hallazgo
+   deja de bloquear `prod`. Falta devolver `dev` a las reservas originales (hoy 0) y repetir la carga.
 2. **Red de esta máquina:** ~10 % de las conexiones TCP a API Gateway esperan 10 s (dos IP no responden).
    Probar la demo desde otra red.
 
