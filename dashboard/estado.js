@@ -3,7 +3,7 @@ window.ESTADO = {
     nombre: "Comparador de precios entre comercios/supermercados",
     fecha: "2026-12-10",
     demoDay: "2026-12-10",
-    fuentesUsadas: "repo (rama main en GitHub, bd29a0b), GitHub PRs #1–#43 (gh: los 43 fusionados), informes/VEREDICTO-*.md (21), Jira KAN (KAN-1 a KAN-4, KAN-7, KAN-8; todas Finalizada), docs/cambios/CAMBIO-01 a 03, AWS en solo lectura (stack comparador-dev, logs del scraper, API de dev, Parameter Store, programador y límites de Lambda)",
+    fuentesUsadas: "repo (rama main en GitHub, d85a3b4), GitHub PRs #1–#46 (gh: 45 fusionados y el #45 cerrado sin fusionar, reemplazado por el #46), informes/VEREDICTO-*.md (21), Jira KAN (KAN-1 a KAN-4, KAN-7, KAN-8; todas Finalizada), docs/cambios/CAMBIO-01 a 03, AWS en solo lectura (stack comparador-dev, logs del scraper, API de dev, Parameter Store, programador y límites de Lambda)",
     equipo: [
       { nombre: "Aguilar Espinoza, Guillermo", presenta: true },
       { nombre: "Osorio Sarmiento, Pablo", presenta: true },
@@ -88,7 +88,7 @@ window.ESTADO = {
       { texto: "Mapa de propiedad de rutas por rol (CLAUDE.md)", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/CLAUDE.md" },
       { texto: "Encargos del LEAD a TESTER y DEV", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/encargos" },
       { texto: "Informes de entrega de TESTER y DEV", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/informes" },
-      { texto: "PRs #1 a #43 (todos fusionados)", url: "https://github.com/pabloosoriodev/proyectogrupo4/pulls?q=is%3Apr" }
+      { texto: "PRs #1 a #46 (45 fusionados; el #45 se cerró y lo reemplazó el #46)", url: "https://github.com/pabloosoriodev/proyectogrupo4/pulls?q=is%3Apr" }
     ] },
     { criterio: "4 · Evidencia y calidad", autoevaluacion: null, evidencia: [
       { texto: "21 veredictos del LEAD con evidencia por punto", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/informes" },
