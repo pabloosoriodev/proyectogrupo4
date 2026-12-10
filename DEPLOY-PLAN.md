@@ -352,5 +352,20 @@ verde 28/28) y gates revisados con consultas de solo lectura (PR #21): G-A, G-B,
 cumplidos; G-D parcial. **No hay ningún recurso en AWS**: `cloudformation list-stacks` en `us-east-2`
 no muestra stacks.
 
-**Siguiente paso (no ejecutado, a la espera del humano):** `npm run deploy:dev`, con el changeset
-revisado antes de ejecutarlo; después, el orden de acciones de "Entorno `dev`".
+**2026-12-10 — Stack `dev` desplegado.** El primer intento (04:02 UTC) falló y quedó en
+`ROLLBACK_COMPLETE`: Lambda rechazó `ReservedConcurrentExecutions` por la cuota de 10 de la cuenta
+nueva. Se corrigió en el PR #26 (`*ReservedConcurrency=0` en dev), se borró el stack vacío y se
+repitió con `deploy:dev`, que se detuvo en el changeset (22 recursos, todos `Add`). Con autorización
+del humano se ejecutó el changeset: `comparador-dev` en `us-east-2` quedó `CREATE_COMPLETE`.
+Perfil de AWS: `AGENT-DEVELOPER-DMC` (el `default` tiene claves inválidas). `psql` 17.12 instalado.
+
+**2026-12-10 — Orden de `dev`, paso 2 hecho.** `db/setup-aws.sql` creó `comparador_api`,
+`comparador_scraper` y `comparador_migraciones`; `db:check -- --permisos` correcto. Credenciales de
+API y scraper en Parameter Store (`SecureString`, `/comparador/dev/db/api` y `/scraper`).
+**Decisión del humano:** la contraseña de `comparador_migraciones` **no se guarda**; para
+`db:migrate` se reaplica `db/setup-aws.sql` (idempotente) con una contraseña nueva pasada solo por
+entorno. Veredicto: `informes/VEREDICTO-DEPLOY-DEV-PASO2.md`. Conexión a RDS: `DB_SSL=true` (y
+`DB_SSL_CA_PATH` para verificar el certificado).
+
+**Siguiente paso (no ejecutado, a la espera del humano):** paso 3 del orden de `dev`: snapshot de
+RDS y `npm run db:migrate` con el usuario de migraciones.
