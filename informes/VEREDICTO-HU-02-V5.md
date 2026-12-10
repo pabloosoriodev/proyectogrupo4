@@ -134,7 +134,7 @@ Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO6.md`.
 | NO VERIFICADO | Estado | Evidencia |
 |---|---|---|
 | 4. AWS real | 🟢 verificado en dev | El scraper desplegado agrupó en AWS: 293 grupos (Plaza Vea), 268 (Metro) y 128 (Wong), sin errores |
-| 2. Reagrupación a la vez que el scraper | ⚪ aceptado sin verificar | Decisión del humano; sigue así (ratificado el 2026-12-10, ver `informes/VEREDICTO-ACEPTACION-NO-VERIFICADOS.md`) |
+| 2. Reagrupación a la vez que el scraper | 🔴 probado el 2026-12-10: **hallazgo abierto** | El TESTER lo probó (`tests/integration/hu02/reagruparConcurrente.test.js`, 7 casos; reproducido por el LEAD: 6 pasan y **1 falla**). `reagrupar()` lee todas las publicaciones **sin bloqueo** (`reagrupar.js:308`) y solo toma el bloqueo al aplicar (`:229-230`): si el scraper confirma entre la lectura y la aplicación, quedan **grupos duplicados** (el mismo producto en dos grupos, sin comparar precios). Sin cuelgues ni deadlock. Corrige lo que decía este veredicto («se serializa con el mismo bloqueo»): serializa la aplicación, no la lectura. Decisión del humano pendiente (A: mantener la mitigación operativa y documentarla; B: corregir con cambio de contrato y de código). Detalle en `informes/VEREDICTO-VERIFICACION-HU01-HU02.md` |
 | 3. Modo Docker del arnés de DEPLOY-02 | 🟢 verificado | TESTER: `DEPLOY02_PSQL=` vacío (camino `docker exec`), 3 suites, **28/28**, clúster idéntico antes y después, sin roles ni bases `deploy02_*` residuales (`informes/TESTER-VERIFICACION-POSTERIOR.md`, tarea 3) |
 
 **Calidad con datos reales en AWS (actualizado el 2026-12-10):** medida en `informes/VEREDICTO-CALIDAD-AGRUPACION.md`. Antes del
