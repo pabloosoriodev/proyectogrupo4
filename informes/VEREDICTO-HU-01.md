@@ -110,7 +110,7 @@ Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO6.md`. Ejecutada por el LEAD con a
 
 | NO VERIFICADO | Estado | Evidencia |
 |---|---|---|
-| 1. AWS desplegado (Scheduler, colas, DLQ, IAM, Parameter Store) | 🟡 verificado en parte | Orquestador y scraper corrieron en AWS: cola y DLQ en 0, permisos IAM y lectura de `/comercios` correctos. **El Scheduler disparó solo** el 2026-12-10 a las 11:00:48 UTC (06:00 Lima), sin intervención: `ejecucionId` `a66b1a86-3092-42a1-ba2c-62ebc6c6bb63`, 3 de 3 comercios (Plaza Vea 300, Metro 299, Wong 299 productos), 0 errores, cola y DLQ en 0 (ver «Verificación del Scheduler» abajo). **Abierto:** la DLQ con un fallo forzado |
+| 1. AWS desplegado (Scheduler, colas, DLQ, IAM, Parameter Store) | 🟡 verificado en parte | Orquestador y scraper corrieron en AWS: cola y DLQ en 0, permisos IAM y lectura de `/comercios` correctos. **El Scheduler disparó solo** el 2026-12-10 a las 11:00:48 UTC (06:00 Lima), sin intervención: `ejecucionId` `a66b1a86-3092-42a1-ba2c-62ebc6c6bb63`, 3 de 3 comercios (Plaza Vea 300, Metro 299, Wong 299 productos), 0 errores, cola y DLQ en 0 (ver «Verificación del Scheduler» abajo). **DLQ, camino A verificado en AWS** (el scraper publica el comercio fallido en la DLQ; ver «Verificación de la DLQ» abajo). **Abierto:** el camino B, el redrive de SQS tras 3 entregas fallidas |
 | 2. Webs reales | 🟢 verificado en dev; límite y `robots.txt` 🟡 en local | Wong 298, Plaza Vea 300 y Metro 288 productos, 0 logs de error, DLQ en 0. El límite de 2 peticiones por segundo y `robots.txt` pasan en local: `scrapingResponsable.test.js` 12/12 (D1, D1b a D1d, D2, D3), corrido por el TESTER y repetido por el LEAD. **Abierto:** no se midió contra las webs reales ni desde la Lambda en AWS (cuenta también el encolado de SQS) |
 | 3. `ListPrice` = precio tachado de cada web | 🟢 verificado en una muestra de 9 | Ver «Verificación de `ListPrice`» abajo: 9 de 9 productos con oferta coinciden con lo que muestra la web |
 
@@ -163,5 +163,31 @@ a las ~07:52 (Lima):
 **Corrección:** los apéndices anteriores decían que el primer disparo sería el 2026-12-11. Era un error del
 LEAD: no tuvo en cuenta que el programador se creó antes de las 06:00 del 10.
 
-**Sigue abierto de este punto:** probar la DLQ provocando un fallo (por ejemplo, un comercio que responda 500
-en los 3 intentos) y comprobar que el mensaje llega a la DLQ. Solo está probada en local.
+**Sigue abierto de este punto:** el camino B de la DLQ (ver abajo).
+
+### Verificación de la DLQ, camino A (2026-12-10, fallo forzado en AWS)
+
+Un mensaje llega a la DLQ por dos caminos. El **A** es el diseño normal: si un comercio falla,
+`procesarMensaje` captura el error y el propio scraper publica `{comercio, url, motivo}` en la DLQ y da el
+mensaje por resuelto (decisión 15). El **B** es la red de seguridad: si la invocación falla de forma
+inesperada, SQS reentrega y, tras `maxReceiveCount` = 3, mueve el mensaje a la DLQ (`RedrivePolicy`).
+
+**Prueba del camino A** (el LEAD, con autorización del humano, 2026-12-10 13:33 UTC): se envió a
+`ScrapingQueue` un mensaje de un comercio falso (`slug` `prueba-dlq`, URL `https://no-existe.invalid`, un
+dominio reservado que nunca resuelve). **No se tocó ninguna web real ni la base de datos** (la ruta de fallo
+no pasa por el repositorio).
+
+| Paso | Resultado |
+|---|---|
+| Logs del scraper | `Comercio fallido: enviado a la DLQ`, motivo `robots.txt no disponible: Error de red (ENOTFOUND)`; invocación de 2,3 s, sin reentrega |
+| Mensaje en `ScrapingDlq` | `{"comercio":"prueba-dlq","url":"https://no-existe.invalid","motivo":"robots.txt no disponible: Error de red (ENOTFOUND): GET https://no-existe.invalid/robots.txt"}`, `ApproximateReceiveCount` 1 |
+| Limpieza | El LEAD leyó y borró solo ese mensaje de prueba. `ScrapingQueue` y `ScrapingDlq` quedaron en 0 (comprobado con un `receive` que devolvió 0 mensajes) |
+
+**Qué demuestra:** el scraper desplegado tiene permiso `sqs:SendMessage` sobre la DLQ y su URL bien
+configurada (antes solo se había ejercitado en local), y un comercio caído no rompe la ejecución: se
+registra y se publica con su motivo.
+
+**Sigue abierto: camino B (redrive).** No se probó. Un cuerpo inválido (que no sea JSON) haría fallar la
+invocación y SQS lo movería a la DLQ tras 3 entregas, pero con `VisibilityTimeout` de 1800 s tarda ~60 min.
+No se cambió la visibilidad de la cola para acortarlo, porque dejaría la infraestructura distinta de la
+plantilla. Queda como NO VERIFICADO para el humano.
