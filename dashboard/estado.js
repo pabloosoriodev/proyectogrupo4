@@ -3,7 +3,7 @@ window.ESTADO = {
     nombre: "Comparador de precios entre comercios/supermercados",
     fecha: "2026-12-10",
     demoDay: "",
-    fuentesUsadas: "repo (rama main en GitHub, 20d71fe), GitHub PRs #1–#41 (gh: 40 fusionados y 1 en borrador), informes/VEREDICTO-*.md (21), Jira KAN (KAN-1 a KAN-4, KAN-7, KAN-8; todas Finalizada), docs/cambios/CAMBIO-01 a 03, AWS en solo lectura (stack comparador-dev, logs del scraper, API de dev, Parameter Store, programador y límites de Lambda)",
+    fuentesUsadas: "repo (rama main en GitHub, c6e7b4a), GitHub PRs #1–#41 (gh: los 41 fusionados), informes/VEREDICTO-*.md (21), Jira KAN (KAN-1 a KAN-4, KAN-7, KAN-8; todas Finalizada), docs/cambios/CAMBIO-01 a 03, AWS en solo lectura (stack comparador-dev, logs del scraper, API de dev, Parameter Store, programador y límites de Lambda)",
     equipo: []
   },
   hus: [
@@ -30,7 +30,7 @@ window.ESTADO = {
       claveJira: "KAN-3", urlJira: "https://grupo4aifirst.atlassian.net/browse/KAN-3",
       pr: { numero: 9, url: "https://github.com/pabloosoriodev/proyectogrupo4/pull/9", estado: "fusionado" },
       veredicto: "verde",
-      noVerificado: 2,
+      noVerificado: 0,
       bloqueadaPor: ["HU-01"]
     },
     {
@@ -59,6 +59,7 @@ window.ESTADO = {
     { texto: "El mismo producto de distintos comercios queda agrupado, sin mezclar tamaños, sabores ni versiones (por ejemplo, la torta de 6 y la de 10 porciones van aparte)", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-02-V5.md" },
     { texto: "Los productos de Plaza Vea se agrupan con los de Wong y Metro: 39 productos comparan precio entre Plaza Vea y otro comercio (antes 18), y en 75 grupos revisados con varios comercios no hubo ninguna mezcla errónea", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-CALIDAD-AGRUPACION.md" },
     { texto: "Los precios de oferta y regular que guardamos coinciden con los que muestra cada web: 9 de 9 productos con oferta revisados en un navegador (3 por comercio)", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-01.md" },
+    { texto: "La API de desarrollo atiende tráfico normal sin errores (579 de 579 respuestas correctas con 8 usuarios, el 95 % en menos de 0,2 s) y protege la base de datos: limita cuántas peticiones atiende a la vez y la base soporta 30 conexiones simultáneas con margen", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-03.md" },
     { texto: "Si un comercio falla, el error se registra con su motivo y no se pierde: la cola de fallos se probó en AWS por sus dos caminos (el scraper publica el fallo, y un mensaje que no se puede procesar llega a la cola de fallos tras 3 reintentos)", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-01.md" },
     { texto: "El scraping corre solo cada día a las 06:00 (hora de Lima) en el entorno de desarrollo: hoy se ejecutó solo a esa hora y cargó 898 productos (Plaza Vea 300, Metro 299, Wong 299) sin errores y con la cola de fallos vacía", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-01.md" }
   ],
@@ -83,7 +84,7 @@ window.ESTADO = {
       { texto: "Mapa de propiedad de rutas por rol (CLAUDE.md)", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/CLAUDE.md" },
       { texto: "Encargos del LEAD a TESTER y DEV", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/encargos" },
       { texto: "Informes de entrega de TESTER y DEV", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/informes" },
-      { texto: "PRs #1 a #41: 40 fusionados y 1 en borrador (#38, en espera)", url: "https://github.com/pabloosoriodev/proyectogrupo4/pulls?q=is%3Apr" }
+      { texto: "PRs #1 a #41 (todos fusionados)", url: "https://github.com/pabloosoriodev/proyectogrupo4/pulls?q=is%3Apr" }
     ] },
     { criterio: "4 · Evidencia y calidad", autoevaluacion: null, evidencia: [
       { texto: "21 veredictos del LEAD con evidencia por punto", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/informes" },
@@ -97,10 +98,10 @@ window.ESTADO = {
   ],
   huecos: [
     { texto: "Solo está desplegado el entorno dev (stack comparador-dev); no hay despliegue a producción", criterio: "C4", dueno: "", fecha: "" },
-    { texto: "El PR #38 (dev vuelve a las reservas de concurrencia originales) está en borrador y en espera por decisión del humano; hasta entonces dev corre con las reservas en 0", criterio: "C2", dueno: "", fecha: "" },
+    { texto: "La reserva de concurrencia de la Lambda de productos es de 10: una ráfaga de más de 10 peticiones simultáneas recibe 503 (con 20 usuarios sin pausa y 7.195 peticiones, 205 respondieron 503). La base aguanta más (30 conexiones simultáneas probadas), así que la reserva podría subir hasta ~30; falta decidirlo", criterio: "C4", dueno: "", fecha: "" },
     { texto: "La cuota de Lambda de la cuenta era de 10 ejecuciones concurrentes y AWS la subió a 1000 (consultada en AWS hoy). Con la cuota anterior, 20 peticiones concurrentes a dev dieron 4 respuestas 503 de 92; falta repetir esa carga con la cuota nueva", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Gates abiertos para prod: CORS sin localhost (SEC-07; hoy el CORS apunta a localhost también en la configuración de prod), revisión humana de ADR-0003 (base expuesta a internet, SEC-01) y etiqueta vX.Y.Z en main (hoy no hay ninguna)", criterio: "C2", dueno: "", fecha: "" },
-    { texto: "NO VERIFICADO sin verificar y aceptados por el humano el 2026-12-10: el límite de peticiones y robots.txt contra las webs reales, las 24 conexiones estimadas a la base (solo aritmética), la concurrencia reservada (en dev vale 0 hasta desplegar con las reservas originales) y la reagrupación a la vez que el scraper. Cada uno tiene su riesgo y qué lo cerraría en el registro de aceptación", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "NO VERIFICADO sin verificar y aceptados por el humano el 2026-12-10: el límite de peticiones y robots.txt contra las webs reales, y la reagrupación a la vez que el scraper. Cada uno tiene su riesgo y qué lo cerraría en el registro de aceptación", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Sin diccionario de marcas, algún producto sin marca en la web usa el comercio como marca (por ejemplo «Wong»); quedan unos 15 productos de Plaza Vea que difieren en una palabra de su equivalente en Wong o Metro y no se agruparon, para no arriesgar mezclas", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Desde la red donde se midió, ~10 % de las conexiones a API Gateway esperan 10 s (dos IP no responden); conviene probar la demo desde otra red", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Plaza Vea respondió HTTP 500 a la búsqueda «azúcar» el 2026-12-10 en una corrida local (quedó en la cola de errores local); la corrida en AWS no tuvo errores", criterio: "C4", dueno: "", fecha: "" },

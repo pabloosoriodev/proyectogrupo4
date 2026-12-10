@@ -5,12 +5,18 @@
 con los ojos abiertos. **Aceptar no es verificar:** estos puntos siguen sin comprobarse; lo que cambia es que
 alguien con autoridad decidió convivir con ellos, sabiendo el riesgo y qué los cerraría de verdad.
 
+> **Actualización (2026-12-10, después):** los puntos 1 y 2 de este registro se **verificaron de verdad**
+> el mismo día y dejaron de ser aceptaciones: las 24 conexiones (la base aguanta 30 simultáneas, ver
+> `informes/DEV-VERIFICACION-24-CONEXIONES.md`) y la concurrencia reservada (aplicada y verificada tras `deploy:dev`,
+> ver `informes/VEREDICTO-HU-03.md`). Quedan aceptados el 3 y el 4. El resto del documento se conserva como
+> estaba, porque describe lo que se decidió en su momento.
+
 ## Resumen
 
 | # | Punto | Estado | Riesgo residual |
 |---|---|---|---|
-| 1 | HU-03 #4 — las 24 conexiones estimadas a la base | ⚪ aceptado como aritmética | Bajo |
-| 2 | HU-03 #3 — concurrencia reservada funcionando | ⚪ aceptado; se verifica en el primer despliegue con reservas | Medio |
+| 1 | HU-03 #4 — las 24 conexiones estimadas a la base | 🟢 verificado después (2026-12-10) | — |
+| 2 | HU-03 #3 — concurrencia reservada funcionando | 🟢 verificado después (2026-12-10) | — |
 | 3 | HU-01 #2 — límite de 2 peticiones por segundo y `robots.txt` contra las webs reales y desde la Lambda | ⚪ aceptado con evidencia indirecta | Medio |
 | 4 | HU-02 #2 — reagrupación a la vez que el scraper | ⚪ ya aceptado antes; se ratifica | Bajo |
 
@@ -85,7 +91,7 @@ alguien con autoridad decidió convivir con ellos, sabiendo el riesgo y qué los
 |---|---|---|
 | HU-01 | 1 | #2 (aceptado) |
 | HU-02 | 1 | #2 (aceptado) |
-| HU-03 | 2 | #3 y #4 (aceptados) |
+| HU-03 | 0 | ninguno (#3 y #4 verificados el 2026-12-10) |
 | HU-04 | 0 | ninguno |
 
 Ningún punto queda **sin decisión**: cada uno está verificado o aceptado por el humano.
