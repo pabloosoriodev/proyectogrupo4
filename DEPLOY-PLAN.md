@@ -250,9 +250,9 @@ despliegue de `dev`:
 - **Perfil de AWS de `dev`: `AGENT-DEVELOPER-DMC`** (decidido por el humano el 2026-12-09, que
   **reemplaza** a `dmc-deploy-dev`, indicado ese mismo día). Debe poder usar CloudFormation, RDS,
   EC2 y VPC, SSM e IAM de los roles de las Lambdas **limitado a `us-east-2`** (NO VERIFICADO: ver
-  gate G-D). **Aviso:** en CAMBIO-02 (2026-12-08) este perfil se usó solo para análisis y se vio
-  que era de solo lectura y solo RDS en `us-east-1`; si sigue así, **no alcanzará para desplegar**
-  y el humano tendrá que ampliar sus permisos antes de `deploy:dev`. Los scripts no fijan ningún
+  gate G-D). **Historia:** en CAMBIO-02 (2026-12-08) este perfil era de solo lectura y solo RDS en
+  `us-east-1`; el administrador lo amplió el 2026-12-09 y hoy lee en `us-east-2` y está denegado en
+  otras regiones (la escritura sigue sin verificar: se prueba con el changeset). Los scripts no fijan ningún
   perfil: se usa el que esté activo (`AWS_PROFILE`), así que antes de `deploy:dev` hay que activar
   `AGENT-DEVELOPER-DMC`.
 - La **alerta de AWS Budgets** del plan.
@@ -339,4 +339,10 @@ separado**.
 
 ## Registro de ejecución y verificación
 
-Sin ejecuciones todavía.
+**2026-12-09 — Plan cerrado, `dev` sin desplegar.** Contrato `DEPLOY-02` fusionado (PR #20, veredicto
+verde 28/28) y gates revisados con consultas de solo lectura (PR #21): G-A, G-B, G-C, G-E y G-F
+cumplidos; G-D parcial. **No hay ningún recurso en AWS**: `cloudformation list-stacks` en `us-east-2`
+no muestra stacks.
+
+**Siguiente paso (no ejecutado, a la espera del humano):** `npm run deploy:dev`, con el changeset
+revisado antes de ejecutarlo; después, el orden de acciones de "Entorno `dev`".
