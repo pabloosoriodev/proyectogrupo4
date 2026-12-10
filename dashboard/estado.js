@@ -2,9 +2,13 @@ window.ESTADO = {
   proyecto: {
     nombre: "Comparador de precios entre comercios/supermercados",
     fecha: "2026-12-10",
-    demoDay: "",
+    demoDay: "2026-12-10",
     fuentesUsadas: "repo (rama main en GitHub, bd29a0b), GitHub PRs #1–#43 (gh: los 43 fusionados), informes/VEREDICTO-*.md (21), Jira KAN (KAN-1 a KAN-4, KAN-7, KAN-8; todas Finalizada), docs/cambios/CAMBIO-01 a 03, AWS en solo lectura (stack comparador-dev, logs del scraper, API de dev, Parameter Store, programador y límites de Lambda)",
-    equipo: []
+    equipo: [
+      { nombre: "Aguilar Espinoza, Guillermo", presenta: true },
+      { nombre: "Osorio Sarmiento, Pablo", presenta: true },
+      { nombre: "Sulca Talavera, William", presenta: true }
+    ]
   },
   hus: [
     {
