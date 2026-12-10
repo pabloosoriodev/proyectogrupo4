@@ -273,6 +273,14 @@ están verificados para desplegar.
 - La plantilla incluye también HU-03 y HU-04 (`ProductosFunction`: búsqueda, categorías y
   precios) con su concurrencia reservada. Con `ProductosReservedConcurrency` = 10, el total de
   conexiones de la aplicación sube de 14 a 24 (NO VERIFICADO: `max_connections` real).
+- **Dev sin concurrencia reservada (2026-12-10, PR #26):** la cuenta AWS nueva tiene cuota total de
+  10 ejecuciones concurrentes, así que en `[dev]` de `infra/samconfig.toml` los cuatro
+  `*ReservedConcurrency` valen `0` (el riesgo de cuenta nueva descrito arriba). **Prod conserva
+  10 / 10 / 3 / 1.** Consecuencias en dev: los valores de la tabla de arriba no se aplican; las cuatro
+  funciones comparten la cuota de 10 sin reserva, de modo que el tope de conexiones lo da esa cuota y
+  un scraper activo puede quitar concurrencia a la API; el throttling de la API sigue activo. Antes
+  de pasar a prod hay que confirmar la cuota de esa cuenta (NO VERIFICADO) y subirla si no alcanza
+  para reservar. Veredicto: `informes/VEREDICTO-DEV-SIN-RESERVA.md`.
 - Sigue sin existir: cuenta de AWS verificada, CI de ningún tipo, etiquetas `vX.Y.Z` y el script de
   usuarios de base de datos para AWS.
 
