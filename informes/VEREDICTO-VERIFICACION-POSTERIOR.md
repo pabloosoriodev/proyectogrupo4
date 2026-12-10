@@ -35,6 +35,10 @@ se integraron en esta rama sin conflictos.
 | HU-01 #2 en dev (3 comercios, 0 errores), HU-02 #4, HU-03 y HU-04 #3 (AWS) | HU-01 #2 contra las webs reales y desde la Lambda; HU-01 #3 (`ListPrice`); HU-03 #4 (24 conexiones, solo aritmética) |
 | | Calidad de la agrupación con datos reales (diccionarios `marcas`, `terminosGenericos`, `variantes`) |
 
+**Actualización (2026-12-10):** los puntos que esta tabla deja abiertos quedaron resueltos después: el Scheduler y la DLQ
+se verificaron en AWS, `ListPrice` y la calidad de la agrupación se midieron, y los cuatro que siguen sin
+verificar los aceptó el humano (ver `informes/VEREDICTO-ACEPTACION-NO-VERIFICADOS.md`).
+
 ## Hallazgos que requieren decisión del humano
 
 1. **Cuota de Lambda = 10 confirmada** (`get-account-settings`). Con 20 peticiones concurrentes hubo 4 de 92
