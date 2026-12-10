@@ -402,8 +402,9 @@ de error**, cola y DLQ en 0. Con datos reales: `GET /v1/productos?q=leche` → 2
 (20 por página); `GET /v1/productos/{id}/precios` → 200 con precio, URL y `fechaCaptura`;
 `GET /v1/categorias` → 200. Cierra los `NO VERIFICADO` de los pasos 4 y 5 (escritura del scraper,
 lectura de `/comercios` y de `UMBRAL_SIMILITUD`, `precios` con un producto real). El Scheduler
-(`ScrapingSchedule`, `cron(0 6 * * ? *)`, `America/Lima`) está `ENABLED`: desde mañana el scraping
-corre solo cada día a las 06:00 (Lima). Veredicto: `informes/VEREDICTO-DEPLOY-DEV-PASO6.md`.
+(`ScrapingSchedule`, `cron(0 6 * * ? *)`, `America/Lima`) está `ENABLED`: el scraping corre solo cada día
+a las 06:00 (Lima). El primer disparo automático fue el 2026-12-10 a las 06:00 Lima (11:00 UTC): 3 de 3
+comercios, 898 productos, 0 errores, cola y DLQ en 0 (`informes/VEREDICTO-HU-01.md`). Veredicto: `informes/VEREDICTO-DEPLOY-DEV-PASO6.md`.
 
 **2026-12-10 — Hallazgo: la cuota de Lambda ya produce errores.** `aws lambda get-account-settings` confirma `ConcurrentExecutions` = 10 y `UnreservedConcurrentExecutions` = 10 (antes solo se había deducido del error de despliegue). Con 20 peticiones concurrentes a la API de dev, 4 de 92 devolvieron 503 y CloudWatch registró 37 *throttles* de `ProductosFunction`. Las cuatro funciones comparten esas 10 ejecuciones: el scraper (06:00 Lima) y la API compiten, y `prod`, en la misma cuenta, tendría el mismo límite y no podría desplegarse con la reserva 10 / 10 / 3 / 1. Se resuelve pidiendo un aumento en Service Quotas (Lambda, *Concurrent executions*). Mediciones de conexiones y de latencia en `informes/DEV-VERIFICACION-CONEXIONES.md` y en los apéndices de `informes/VEREDICTO-HU-03.md` y `HU-04.md`.
 

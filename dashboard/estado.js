@@ -3,7 +3,7 @@ window.ESTADO = {
     nombre: "Comparador de precios entre comercios/supermercados",
     fecha: "2026-12-10",
     demoDay: "",
-    fuentesUsadas: "repo (rama main en GitHub, 740fd8e), GitHub PRs #1–#33 (gh), informes/VEREDICTO-*.md (19), Jira KAN (KAN-1 a KAN-4, KAN-7, KAN-8; todas Finalizada), docs/cambios/CAMBIO-01 a 03, AWS en solo lectura (stack comparador-dev, logs del scraper, API de dev, límites de Lambda)",
+    fuentesUsadas: "repo (rama main en GitHub, 5e51bd2), GitHub PRs #1–#35 (gh), informes/VEREDICTO-*.md (19), Jira KAN (KAN-1 a KAN-4, KAN-7, KAN-8; todas Finalizada), docs/cambios/CAMBIO-01 a 03, AWS en solo lectura (stack comparador-dev, logs del scraper, API de dev, límites de Lambda)",
     equipo: []
   },
   hus: [
@@ -13,7 +13,7 @@ window.ESTADO = {
       claveJira: "KAN-1", urlJira: "https://grupo4aifirst.atlassian.net/browse/KAN-1",
       pr: { numero: 3, url: "https://github.com/pabloosoriodev/proyectogrupo4/pull/3", estado: "fusionado" },
       veredicto: "verde",
-      noVerificado: 3
+      noVerificado: 2
     },
     {
       id: "HU-02", titulo: "Reconocer el mismo producto por nombre similar (v5)",
@@ -57,7 +57,7 @@ window.ESTADO = {
     { texto: "El recorrido completo buscar → comparar funciona en un navegador real contra la API real de dev (prueba E2E, 6 de 6 corridas)", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/TESTER-VERIFICACION-POSTERIOR.md" },
     { texto: "Las búsquedas y la comparación responden rápido: el 95 % de las peticiones tarda menos de 0,4 s (búsqueda) y 0,6 s (precios), sin contar la conexión", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-VERIFICACION-POSTERIOR.md" },
     { texto: "El mismo producto de distintos comercios queda agrupado, sin mezclar tamaños, sabores ni versiones (por ejemplo, la torta de 6 y la de 10 porciones van aparte)", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-02-V5.md" },
-    { texto: "El scraping está programado para correr solo cada día a las 06:00 (hora de Lima) en el entorno de desarrollo (programador activo)", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-DEPLOY-DEV-PASO6.md" }
+    { texto: "El scraping corre solo cada día a las 06:00 (hora de Lima) en el entorno de desarrollo: hoy se ejecutó solo a esa hora y cargó 898 productos (Plaza Vea 300, Metro 299, Wong 299) sin errores y con la cola de fallos vacía", evidencia: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/informes/VEREDICTO-HU-01.md" }
   ],
   rubrica: [
     { criterio: "1 · Especificación", autoevaluacion: null, evidencia: [
@@ -80,7 +80,7 @@ window.ESTADO = {
       { texto: "Mapa de propiedad de rutas por rol (CLAUDE.md)", url: "https://github.com/pabloosoriodev/proyectogrupo4/blob/main/CLAUDE.md" },
       { texto: "Encargos del LEAD a TESTER y DEV", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/encargos" },
       { texto: "Informes de entrega de TESTER y DEV", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/informes" },
-      { texto: "PRs #1 a #33 (todos fusionados)", url: "https://github.com/pabloosoriodev/proyectogrupo4/pulls?q=is%3Apr" }
+      { texto: "PRs #1 a #35 (todos fusionados)", url: "https://github.com/pabloosoriodev/proyectogrupo4/pulls?q=is%3Apr" }
     ] },
     { criterio: "4 · Evidencia y calidad", autoevaluacion: null, evidencia: [
       { texto: "19 veredictos del LEAD con evidencia por punto", url: "https://github.com/pabloosoriodev/proyectogrupo4/tree/main/informes" },
@@ -94,7 +94,7 @@ window.ESTADO = {
     { texto: "Solo está desplegado el entorno dev (stack comparador-dev); no hay despliegue a producción", criterio: "C4", dueno: "", fecha: "" },
     { texto: "La cuota de Lambda de la cuenta es de 10 ejecuciones concurrentes (consultada en AWS hoy). Con 20 peticiones concurrentes a dev, 4 de 92 respondieron 503, y prod no puede desplegarse con la reserva actual de 10, 10, 3 y 1", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Gates abiertos para prod: CORS sin localhost (SEC-07), revisión humana de ADR-0003 (base expuesta a internet, SEC-01) y etiqueta vX.Y.Z en main (hoy no hay ninguna)", criterio: "C2", dueno: "", fecha: "" },
-    { texto: "NO VERIFICADO abiertos tras la verificación posterior: que el programador dispare solo (primer disparo el 2026-12-11 a las 06:00 Lima), el límite de peticiones y robots.txt contra las webs reales, si ListPrice es el precio tachado de cada web, las 24 conexiones estimadas a la base (solo aritmética: la cuota impide medirlas) y la concurrencia reservada, que en dev vale 0", criterio: "C4", dueno: "", fecha: "" },
+    { texto: "NO VERIFICADO abiertos tras la verificación posterior: la cola de fallos (DLQ) con un error forzado, el límite de peticiones y robots.txt contra las webs reales, las 24 conexiones estimadas a la base (solo aritmética: la cuota impide medirlas) y la concurrencia reservada, que en dev vale 0", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Calidad de la agrupación con datos reales: sin diccionarios de marcas, términos genéricos y variantes algún producto muestra el comercio como marca (por ejemplo «Wong») y hay grupos que pueden mezclar productos", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Desde la red donde se midió, ~10 % de las conexiones a API Gateway esperan 10 s (dos IP no responden); conviene probar la demo desde otra red", criterio: "C4", dueno: "", fecha: "" },
     { texto: "Plaza Vea respondió HTTP 500 a la búsqueda «azúcar» el 2026-12-10 en una corrida local (quedó en la cola de errores local); la corrida en AWS no tuvo errores", criterio: "C4", dueno: "", fecha: "" },

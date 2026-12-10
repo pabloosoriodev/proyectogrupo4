@@ -110,7 +110,7 @@ Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO6.md`. Ejecutada por el LEAD con a
 
 | NO VERIFICADO | Estado | Evidencia |
 |---|---|---|
-| 1. AWS desplegado (Scheduler, colas, DLQ, IAM, Parameter Store) | 🟡 verificado en parte | Orquestador y scraper corrieron en AWS: cola y DLQ en 0, permisos IAM y lectura de `/comercios` correctos. **Abierto:** que el Scheduler dispare solo (primer disparo 2026-12-11 06:00 Lima) y la DLQ con un fallo forzado |
+| 1. AWS desplegado (Scheduler, colas, DLQ, IAM, Parameter Store) | 🟡 verificado en parte | Orquestador y scraper corrieron en AWS: cola y DLQ en 0, permisos IAM y lectura de `/comercios` correctos. **El Scheduler disparó solo** el 2026-12-10 a las 11:00:48 UTC (06:00 Lima), sin intervención: `ejecucionId` `a66b1a86-3092-42a1-ba2c-62ebc6c6bb63`, 3 de 3 comercios (Plaza Vea 300, Metro 299, Wong 299 productos), 0 errores, cola y DLQ en 0 (ver «Verificación del Scheduler» abajo). **Abierto:** la DLQ con un fallo forzado |
 | 2. Webs reales | 🟢 verificado en dev; límite y `robots.txt` 🟡 en local | Wong 298, Plaza Vea 300 y Metro 288 productos, 0 logs de error, DLQ en 0. El límite de 2 peticiones por segundo y `robots.txt` pasan en local: `scrapingResponsable.test.js` 12/12 (D1, D1b a D1d, D2, D3), corrido por el TESTER y repetido por el LEAD. **Abierto:** no se midió contra las webs reales ni desde la Lambda en AWS (cuenta también el encolado de SQS) |
 | 3. `ListPrice` = precio tachado de cada web | 🟢 verificado en una muestra de 9 | Ver «Verificación de `ListPrice`» abajo: 9 de 9 productos con oferta coinciden con lo que muestra la web |
 
@@ -145,3 +145,23 @@ cuadra en los casos con porcentaje visible.
   comparación se hizo unas horas después y los 9 seguían coincidiendo.
 - Los datos de las webs cambian a diario; esto verifica la interpretación de `ListPrice`, no que cada
   precio futuro sea correcto.
+
+### Verificación del Scheduler (2026-12-10, disparo automático)
+
+El programador `ScrapingSchedule` (`cron(0 6 * * ? *)`, `America/Lima`) se creó el 2026-12-10 a la 01:15
+(Lima), antes de las 06:00, así que su primer disparo fue ese mismo día. Revisado por el LEAD en solo lectura
+a las ~07:52 (Lima):
+
+| Dato | Resultado |
+|---|---|
+| Disparo | 2026-12-10 11:00:48 UTC (06:00 Lima), sin invocación manual |
+| Orquestador | `ejecucionId` `a66b1a86-3092-42a1-ba2c-62ebc6c6bb63`, `comerciosActivos` 3 de `comerciosConfigurados` 3, 2,3 s |
+| Scraper | Plaza Vea 300, Metro 299 y Wong 299 productos, los tres «Comercio actualizado» |
+| Errores | 0 logs de error |
+| Colas | `ScrapingQueue` y `ScrapingDlq` en 0 |
+
+**Corrección:** los apéndices anteriores decían que el primer disparo sería el 2026-12-11. Era un error del
+LEAD: no tuvo en cuenta que el programador se creó antes de las 06:00 del 10.
+
+**Sigue abierto de este punto:** probar la DLQ provocando un fallo (por ejemplo, un comercio que responda 500
+en los 3 intentos) y comprobar que el mensaje llega a la DLQ. Solo está probada en local.
