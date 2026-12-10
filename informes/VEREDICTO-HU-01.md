@@ -111,5 +111,5 @@ Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO6.md`. Ejecutada por el LEAD con a
 | NO VERIFICADO | Estado | Evidencia |
 |---|---|---|
 | 1. AWS desplegado (Scheduler, colas, DLQ, IAM, Parameter Store) | 🟡 verificado en parte | Orquestador y scraper corrieron en AWS: cola y DLQ en 0, permisos IAM y lectura de `/comercios` correctos. **Abierto:** que el Scheduler dispare solo (primer disparo 2026-12-11 06:00 Lima) y la DLQ con un fallo forzado |
-| 2. Webs reales | 🟢 verificado en dev | Wong 298, Plaza Vea 300 y Metro 288 productos, 0 logs de error, DLQ en 0. **Abierto:** el límite de 2 peticiones por segundo y `robots.txt` no se midieron |
+| 2. Webs reales | 🟢 verificado en dev; límite y `robots.txt` 🟡 en local | Wong 298, Plaza Vea 300 y Metro 288 productos, 0 logs de error, DLQ en 0. El límite de 2 peticiones por segundo y `robots.txt` pasan en local: `scrapingResponsable.test.js` 12/12 (D1, D1b a D1d, D2, D3), corrido por el TESTER y repetido por el LEAD. **Abierto:** no se midió contra las webs reales ni desde la Lambda en AWS (cuenta también el encolado de SQS) |
 | 3. `ListPrice` = precio tachado de cada web | 🔴 abierto | Requiere comparar productos con oferta contra su página en un navegador |

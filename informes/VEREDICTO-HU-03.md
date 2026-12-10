@@ -127,8 +127,10 @@ Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO5.md` y `VEREDICTO-DEPLOY-DEV-PASO
 | 2. Rendimiento p95 < 1 s | 🟢 verificado en dev | Petición (sin conectar): p50 0,176 s, **p95 0,392 s**, p99 0,684 s. `ProductosFunction` en AWS: p50 28 ms, p95 150 ms, máximo 2,1 s (arranque en frío con conexión a la base) |
 | 2. Calidad con datos reales | 🔴 abierto | Hay grupos que mezclan productos y marcas vacías (ver HU-02) |
 | 3. Lo que depende de AWS | 🟢 verificado, salvo la concurrencia | `ProductosFunction` desplegada; lee `UMBRAL_BUSQUEDA` y `RESULTADOS_POR_PAGINA` (`porPagina` = 20). **No verificable en dev:** la concurrencia reservada vale 0; se verifica en prod |
-| 1. La web en un navegador real | 🔴 abierto | Falta correr la prueba E2E contra la API de dev |
-| 4. 24 de ~80 conexiones | 🔴 abierto | Falta `SHOW max_connections` y contar conexiones activas |
+| 1. La web en un navegador real | 🟢 verificado | E2E (Playwright, Chromium) de buscar y comparar contra la API real de dev: 6/6 corridas del TESTER y 1/1 repetida por el LEAD. Comprueba forma y orden (`S/ x.xx`, de menor a mayor, el más barato destacado), no importes ni nombres. No mide la calidad de los grupos |
+| 4. 24 de ~80 conexiones | 🟡 verificado en parte | DEV (`informes/DEV-VERIFICACION-CONEXIONES.md`): `max_connections` = **79** (3 reservadas). Con 20 peticiones concurrentes el pico fue de **10 conexiones de la aplicación**: 1 por instancia de Lambda, igual al tope de la cuota de cuenta (10). Margen: 66 a 68. **Abierto:** las 24 estimadas no se pueden medir en dev porque la cuota impide pasar de 10; quedan como aritmética (1 por instancia × concurrencia máxima ≤ 76), no como medición |
+
+**Hallazgo (cuota de Lambda):** `aws lambda get-account-settings` confirma `ConcurrentExecutions` = 10. Con 20 peticiones concurrentes, 4 de 92 respondieron **503** y CloudWatch registró 37 *throttles* de `ProductosFunction` en 15 minutos. Las cuatro funciones comparten esas 10 ejecuciones. Es un riesgo de disponibilidad (la API y el scraper compiten; en una demo con varias personas a la vez puede devolver 503) y de `prod`, que tiene la misma cuota. Se resuelve pidiendo un aumento en Service Quotas.
 
 **Nota de método:** el p95 no cuenta el establecimiento de la conexión TCP. En esta máquina, ~10 % de las
 conexiones esperan 10 s porque dos de las IP que devuelve el DNS de API Gateway (`13.184.66.130` y

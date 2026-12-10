@@ -191,8 +191,8 @@ Evidencia: `informes/VEREDICTO-DEPLOY-DEV-PASO5.md` y `VEREDICTO-DEPLOY-DEV-PASO
 | 2. Rendimiento p95 < 1 s | 🟢 verificado en dev | Petición (sin conectar): p50 0,146 s, **p95 0,599 s**, p99 0,695 s, 100/100 con 200 |
 | 2. Calidad con datos reales | 🔴 abierto | Riesgo heredado de HU-02: grupos que mezclan productos |
 | 3. Lo que depende de AWS | 🟢 verificado en dev | La función responde en AWS y lee `HORAS_PRECIO_VIGENTE`: el producto 575 devuelve `actualizadoHoy: true` con su `fechaCaptura` |
-| 1. La página en un navegador real | 🔴 abierto | Falta correr la prueba E2E contra la API de dev |
-| 4. `down` de la migración del índice | 🔴 abierto | Falta subir, bajar y volver a subir en `comparador_test` |
+| 1. La página en un navegador real | 🟢 verificado | E2E de buscar y comparar contra la API real de dev: 6/6 (TESTER) y 1/1 (LEAD); comprueba el orden de los precios y el más barato destacado |
+| 4. `down` de la migración del índice | 🟢 verificado | TESTER, `tests/integration/hu04/migracionIndiceDown.test.js`, 2/2 en `comparador_test` (nunca AWS): `down` quita solo `publicacion_grupo_id_idx` y su fila de `pgmigrations`, sin tocar los datos; `up` lo recrea válido y listo; un segundo `up` no cambia nada. Repetido por el LEAD |
 
 **Nota de método:** el p95 no cuenta el establecimiento de la conexión TCP; ver la nota de HU-03 sobre las
 IP de API Gateway que no responden desde esta red.
