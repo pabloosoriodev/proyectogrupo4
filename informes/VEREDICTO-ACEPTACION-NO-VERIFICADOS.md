@@ -17,8 +17,8 @@ alguien con autoridad decidió convivir con ellos, sabiendo el riesgo y qué los
 |---|---|---|---|
 | 1 | HU-03 #4 — las 24 conexiones estimadas a la base | 🟢 verificado después (2026-12-10) | — |
 | 2 | HU-03 #3 — concurrencia reservada funcionando | 🟢 verificado después (2026-12-10) | — |
-| 3 | HU-01 #2 — límite de 2 peticiones por segundo y `robots.txt` contra las webs reales y desde la Lambda | ⚪ aceptado con evidencia indirecta | Medio |
-| 4 | HU-02 #2 — reagrupación a la vez que el scraper | ⚪ ya aceptado antes; se ratifica | Bajo |
+| 3 | HU-01 #2 — límite de 2 peticiones por segundo y `robots.txt` contra las webs reales y desde la Lambda | 🟢 verificado para Wong (2026-12-10); ⚪ el resto aceptado con evidencia indirecta | Medio |
+| 4 | HU-02 #2 — reagrupación a la vez que el scraper | 🔴 probado (2026-12-10): **falla**; hallazgo abierto, decisión pendiente | Pendiente de decisión |
 
 ## 1. HU-03 #4 — las 24 conexiones estimadas a la base
 
@@ -57,6 +57,10 @@ alguien con autoridad decidió convivir con ellos, sabiendo el riesgo y qué los
 
 ## 3. HU-01 #2 — límite de 2 peticiones por segundo y `robots.txt` contra las webs reales y desde la Lambda
 
+> **Actualización (2026-12-10, después):** se verificó contra **Wong** desde una IP local (11 peticiones, máximo 2
+> por ventana de 1 s, 0 bloqueos, `robots.txt` respetado); ver `informes/VEREDICTO-VERIFICACION-HU01-HU02.md`. Lo que sigue aceptado sin
+> verificar es la Lambda, Plaza Vea, Metro y un 429 o 403 real. El resto de esta sección se conserva como estaba.
+
 - **Qué dice el punto:** que el scraper no supera las 2 peticiones por segundo por comercio y que respeta
   `robots.txt`, comprobado contra las webs reales y desde la Lambda en AWS (donde también cuenta el encolado
   de SQS).
@@ -80,17 +84,22 @@ alguien con autoridad decidió convivir con ellos, sabiendo el riesgo y qué los
 ## 4. HU-02 #2 — reagrupación a la vez que el scraper
 
 - **Estado:** ya estaba **aceptado sin verificar** por el humano (veredicto de HU-02 v5). Se ratifica.
-- **Mitigación existente:** `db:reagrupar` se serializa con el mismo bloqueo de aplicación que el scraper.
-  Recomendación vigente: ejecutarlo cuando no haya scraping (el programador corre a las 06:00 Lima). El DEV la
-  siguió el 2026-12-10 (cola en 0 y sin invocaciones del scraper en la hora previa).
-- **Riesgo residual (bajo):** el caso de que los dos corran a la vez no se probó.
+- **Actualización (2026-12-10, después):** el caso **se probó y falla**. `db:reagrupar` serializa la *aplicación*
+  con el bloqueo del scraper, pero **no la lectura**: lee todas las publicaciones sin bloqueo (`reagrupar.js:308`),
+  y si el scraper confirma antes de que aplique, quedan grupos duplicados. Esto corrige la afirmación de más abajo.
+  Detalle, causa y decisión pendiente en `informes/VEREDICTO-VERIFICACION-HU01-HU02.md`.
+- **Mitigación existente:** recomendación operativa de ejecutarlo cuando no haya scraping (el programador corre a
+  las 06:00 Lima). El DEV la siguió el 2026-12-10 (cola en 0 y sin invocaciones del scraper en la hora previa).
+  *(Texto original, hoy corregido: «se serializa con el mismo bloqueo de aplicación que el scraper».)*
+- **Riesgo residual:** pendiente de la decisión del humano (A: mantener la mitigación operativa; B: corregir el
+  código y el contrato).
 
 ## Qué queda de cada HU tras la aceptación
 
 | HU | NO VERIFICADO sin verificar | Cuáles |
 |---|---|---|
-| HU-01 | 1 | #2 (aceptado) |
-| HU-02 | 1 | #2 (aceptado) |
+| HU-01 | 1 | #2: verificado para Wong; Lambda, Plaza Vea, Metro y 429 real, aceptados |
+| HU-02 | 1 | #2: probado, **falla**; hallazgo abierto |
 | HU-03 | 0 | ninguno (#3 y #4 verificados el 2026-12-10) |
 | HU-04 | 0 | ninguno |
 

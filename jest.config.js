@@ -8,6 +8,9 @@
  *  - web:         pruebas de la página `/` de la web (jsdom + fetch).
  *  - integration: pruebas contra la API levantada con `npm run dev:api` y el PostgreSQL local.
  *
+ * Fuera de Jest y de CI: `tests/manual/**` (p. ej. `medirLimiteWong.js`, que toca una web de terceros)
+ * no coincide con ningún `testMatch` de abajo y no se llama `*.test.js`; solo se corre a mano.
+ *
  * Scripts sugeridos para el package.json raíz (DEV):
  *   "test":             "jest --selectProjects unit web"
  *   "test:integration": "jest --selectProjects integration"
